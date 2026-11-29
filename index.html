@@ -1809,6 +1809,7 @@ function viewClient(id){
  <div class="card"><table class="det" style="width:100%;border-collapse:collapse">
  <tr><td>Optika e instaluar</td><td>${x.optika?'Po':'Jo'}</td></tr>
  <tr><td>Saldimet</td><td>${x.saldimet||0}</td></tr>
+ ${x.ruter?`<tr><td>Ruteri<br><span style="font-weight:400;font-size:13px">Sr: ${esc(x.ruter.sr)}${x.ruter.gpon?' · GPON: '+esc(x.ruter.gpon):''}</span></td><td>${esc(x.ruter.lloji||'')}</td></tr>`:''}
  ${(x.materiale||[]).map(m=>`<tr><td>${esc(m.emri)} (${esc(m.shifra)})${m.sr?'<br><span style="font-weight:400;font-size:13px">Sr: '+esc(m.sr)+(m.gpon?' · GPON: '+esc(m.gpon):'')+'</span>':''}</td><td>${m.q}</td></tr>`).join('')||'<tr><td colspan="2" style="color:#7a8794">Nuk ka materiale të regjistruara</td></tr>'}
  </table></div>
  ${x.shenime?`<div class="card"><b>Shënime</b><div>${esc(x.shenime)}</div></div>`:''}
@@ -2342,6 +2343,54 @@ function nzMine(){
  app.innerHTML=(l.length?l.map(nzCard).join(''):'<div class="empty">Nuk ke nalloge.</div>');
  if(mailUrl()&&Date.now()-NZ_LAST>3000)nzSync().then(ok=>{if(ok&&title.textContent==='Përgjigje ndaj nallogëve')nzMine()});
 }
+function nzRouterSel(sel){
+ const st=load(K11).filter(r=>r.status==='stok');
+ return `<label>Ruteri për klientin (opsional)</label><select id="z_rut"><option value="">— pa ruter —</option>${st.map(r=>`<option value="${esc(r.sr)}|${esc(rcomp(r))}" ${sel&&sel.sr===r.sr&&sel.c===rcomp(r)?'selected':''}>${esc(r.sr)} · ${esc(r.lloji)}${r.gpon?' · '+esc(r.gpon):''}${rcomp(r)!=='Neotell'?' ('+esc(rcomp(r))+')':''}</option>`).join('')}${sel&&!st.find(r=>r.sr===sel.sr)?`<option value="${esc(sel.sr)}|${esc(sel.c||'Neotell')}" selected>${esc(sel.sr)} (zgjedhur më parë)</option>`:''}</select>`;
+}
+function nzRouterRead(){
+ const v=(document.getElementById('z_rut')||{}).value||'';if(!v)return null;
+ const p=v.split('|'),r=load(K11).find(x=>x.sr===p[0]&&rcomp(x)===(p[1]||'Neotell'));
+ return {sr:p[0],c:p[1]||'Neotell',lloji:r?r.lloji:'',gpon:r?(r.gpon||''):''};
+}
+function nzRouterApply(o){
+ if(!o.ruter)return;
+ const rt=o.ruter,d=today();
+ try{
+  const a=load(K11),r=a.find(x=>x.sr===rt.sr&&rcomp(x)===(rt.c||'Neotell'));
+  if(r&&r.status==='stok'){r.status='dale';r.dataDalje=d;r.klienti=o.emri;r.nalog=o.nr;save(K11,a);neoStock(rcomp(r),r.lloji,-1,d,'Sr: '+r.sr+(r.gpon?' · GPON: '+r.gpon:'')+' · '+o.emri+' (nalog #'+o.nr+')')}
+ }catch(e){}
+ try{
+  const k=load(K1),nm=String(o.emri).trim().toLowerCase();let c=k.find(x=>String(x.emri).trim().toLowerCase()===nm);
+  if(c){c.ruter=rt;c.ruterData=d}
+  else{k.unshift({id:Date.now(),emri:o.emri,adresa:o.adresa||'',tel:'',data:d,optika:false,shenime:'Nga nalogu #'+o.nr,nenshkrimi:'',saldimet:0,materiale:[],ruter:rt,ruterData:d})}
+  save(K1,k);
+ }catch(e){}
+}
+function nzEdit(id){
+ if(role!=='admin'){go('home');return}
+ const o=nzLive().find(x=>x.id===id);if(!o){go('nzlist','open');return}
+ title.textContent='Ndrysho nalogun #'+o.nr;
+ const us=getUsers().filter(u=>u.role!=='admin');
+ const pl=us.some(u=>u.username===o.punetori)?us:us.concat([{username:o.punetori}]);
+ app.innerHTML=`<label>Punëtori</label><select id="e_pun">${pl.map(u=>`<option value="${esc(u.username)}" ${u.username===o.punetori?'selected':''}>${esc(nzName(u.username))}</option>`).join('')}</select>
+ <label>Emri dhe mbiemri i klientit / fshati</label><input type="text" id="e_emri" value="${esc(o.emri)}">
+ <label>Adresa</label><input type="text" id="e_adresa" value="${esc(o.adresa||'')}">
+ <label>Përshkrimi i detyrës</label><textarea id="e_desc" rows="4">${esc(o.pershkrimi||'')}</textarea>
+ ${o.statusi==='kryer'?'':nzRouterSel(o.ruter)}
+ <button class="btn" onclick="nzEditSave(${id})">Ruaj ndryshimet</button>
+ <button class="btn s r" onclick="nzDel(${id})">Fshi nalogun</button>`;
+}
+function nzEditSave(id){
+ if(role!=='admin')return;
+ const o=nzLive().find(x=>x.id===id);if(!o)return;
+ const g=i=>document.getElementById(i).value.trim();
+ if(!g('e_emri')){alert('Shkruaj emrin');return}
+ const pun=document.getElementById('e_pun').value;
+ o.punetori=pun;o.punetoriEmri=nzName(pun);o.pid=(workerOfUser(pun)||{}).id||0;o.punetoriEmail=emailOfUser(pun);
+ o.emri=g('e_emri');o.adresa=g('e_adresa');o.pershkrimi=g('e_desc');
+ if(o.statusi!=='kryer')o.ruter=nzRouterRead();
+ nzUpsert(o);actLog('Ndryshoi nalog','#'+o.nr+' '+o.emri);nzSync();alert('U ruajt');go('nzview',id);
+}
 function nzNew(){
  if(!isMgr()){go('home');return}
  title.textContent='Nalog i ri';
@@ -2351,9 +2400,10 @@ function nzNew(){
  <label>Punëtori</label><select id="z_pun">${us.map(u=>`<option value="${esc(u.username)}">${esc(nzName(u.username))}</option>`).join('')}</select>
  <label>Lloji i punës</label><select id="z_lloji" onchange="document.getElementById('z_obj_box').style.display=this.value==='Instalim'?'block':'none'"><option value="Instalim në rrjet">Instalim në rrjet</option><option value="Klient">Klient</option><option value="Defekt">Defekt</option><option value="Instalim">Instalim</option></select>
  <div id="z_obj_box" style="display:none"><label>Lloji i objektit</label><select id="z_obj">${NZ_OBJ.map(x=>`<option value="${x}">${x}</option>`).join('')}</select></div>
- <label>Emri / klienti / fshati</label><input type="text" id="z_emri">
+ <label>Emri dhe mbiemri i klientit / fshati</label><input type="text" id="z_emri">
  <label>Adresa</label><input type="text" id="z_adresa">
  <label>Përshkrimi i detyrës</label><textarea id="z_desc" rows="4"></textarea>
+ ${nzRouterSel(null)}
  ${matSection()}
  <label style="margin-top:16px">Shefi i ekipës (emri dhe mbiemri)</label><input type="text" id="z_shef" value="${esc(role==='shef'?curFullName():'')}">
  <label>Nënshkrimi i shefit të ekipës</label><canvas id="z_sig"></canvas>
@@ -2367,7 +2417,7 @@ function nzSave(){
  const emri=g('z_emri');if(!emri){alert('Shkruaj emrin');return}
  const lloji=g('z_lloji'),pun=document.getElementById('z_pun').value;
  const o={id:Date.now(),nr:nzNr(),punetori:pun,punetoriEmri:nzName(pun),pid:(workerOfUser(pun)||{}).id||0,punetoriEmail:emailOfUser(pun),lloji,objekti:lloji==='Instalim'?g('z_obj'):'',emri,adresa:g('z_adresa'),pershkrimi:g('z_desc'),
-  materiale:matNames(matRead()),shefiEmri:g('z_shef'),shefNenshkrim:sigData('z_sig'),krijuar:new Date().toISOString(),krijuarNga:curUser,krijuarEmri:curFullName(),statusi:'hapur'};
+  materiale:matNames(matRead()),ruter:nzRouterRead(),shefiEmri:g('z_shef'),shefNenshkrim:sigData('z_sig'),krijuar:new Date().toISOString(),krijuarNga:curUser,krijuarEmri:curFullName(),statusi:'hapur'};
  nzUpsert(o);actLog('Shtoi nalog','#'+o.nr+' '+emri+' → '+o.punetoriEmri);
  alert('U ruajt! Nr. i nalogut: '+o.nr);pdfOffer('z',o);nzSync();go('nzlist','open');
 }
@@ -2379,6 +2429,7 @@ function nzView(id){
  h+=`<div class="card">${o.pershkrimi?'<b>Përshkrimi</b><div>'+esc(o.pershkrimi)+'</div>':''}
  ${o.adresa?'<div>Adresa: '+esc(o.adresa)+'</div>':''}
  ${(o.materiale||[]).length?'<div style="margin-top:6px"><b>Materialet e planifikuara</b><div>'+mm(o.materiale)+'</div></div>':''}
+ ${o.ruter?'<div style="margin-top:6px">Ruteri: <b>'+esc(o.ruter.sr)+'</b> · '+esc(o.ruter.lloji||'')+(o.ruter.gpon?' · GPON '+esc(o.ruter.gpon):'')+'</div>':''}
  ${o.shefiEmri?'<div style="margin-top:6px">Shefi i ekipës: <b>'+esc(o.shefiEmri)+'</b></div>':''}
  ${o.shefNenshkrim?'<img src="'+o.shefNenshkrim+'" style="max-width:100%;max-height:110px;background:#fff">':''}</div>`;
  if(o.statusi==='kryer'){
@@ -2387,7 +2438,7 @@ function nzView(id){
  }
  if(o.statusi!=='kryer'&&o.punetori===curUser)h+=`<button class="btn" onclick="go('nzdo',${o.id})">Përgjigju / shëno si e kryer</button>`;
  h+=`<button class="btn s" style="background:#1971c2" onclick="nzPdf(${o.id})">Ruaj PDF</button>`;
- if(role==='admin')h+=`<button class="btn s r" onclick="nzDel(${o.id})">Fshi nalogun</button>`;
+ if(role==='admin')h+=`<button class="btn s" style="background:#e67700" onclick="go('nzedit',${o.id})">Ndrysho nalogun</button><button class="btn s r" onclick="nzDel(${o.id})">Fshi nalogun</button>`;
  app.innerHTML=h;
 }
 async function nzPdf(id){
@@ -2421,14 +2472,14 @@ async function nzFinish(id){
  if(!useStock(mats,o.emri,'Nalog #'+o.nr,today(),o.id))return;
  o.materialeKryer=matNames(mats);o.fotot=NZ_F.slice();o.koment=document.getElementById('z_kom').value.trim();
  o.statusi='kryer';o.kryer=new Date().toISOString();o.kryerNga=curUser;o.kryerEmri=curFullName();
- nzUpsert(o);
+ nzUpsert(o);nzRouterApply(o);
  try{const d=nzRows(o),blob=await pdfBlob(d.t,d.r,d.sig,d.photos);localStorage.setItem('adn_nzpdf_'+o.id,await blobB64(blob))}catch(e){}
  actLog('Kreu nalogun','#'+o.nr+' '+o.emri);
  alert('U ruajt! Nalogu #'+o.nr+' u shënua si i kryer.');pdfOffer('z',o);nzSync();go('nzmine');
 }
 (function(){
  const g1=go;
- const NZR={nzmenu:()=>nzList('open'),nzlist:nzList,nznew:nzNew,nzview:nzView,nzmine:nzMine,nzdo:nzDo};
+ const NZR={nzmenu:()=>nzList('open'),nzlist:nzList,nznew:nzNew,nzview:nzView,nzedit:nzEdit,nzmine:nzMine,nzdo:nzDo};
  go=function(p,a){
   if(NZR[p]){if(!role){g1('login');return}back.style.display='inline';NZR[p](a);return}
   g1(p,a);if(p==='home')nzHome();
