@@ -83,7 +83,7 @@ function getUsers(){
 let role=null,curUser=null;
 try{
  const su=sessionStorage.getItem('adn_user'),u=su&&getUsers().find(x=>x.username===su);
- if(u){curUser=u.username;role=(u.role==='admin'||u.role==='shef')?u.role:'user'}
+ if(u){curUser=u.username;role=['admin','shef','adm'].includes(u.role)?u.role:'user'}
 }catch(e){}
 const isAdmin=()=>role==='admin';
 function actLog(veprim,detaj){
@@ -129,7 +129,7 @@ function loginDo(){
  const un=document.getElementById('lu').value.trim().toLowerCase(),pw=document.getElementById('lp').value;
  const u=getUsers().find(x=>x.username.toLowerCase()===un&&x.password===pw);
  if(!u){document.getElementById('lerr').textContent='Përdoruesi ose fjalëkalimi nuk është i saktë';return}
- curUser=u.username;role=(u.role==='admin'||u.role==='shef')?u.role:'user';
+ curUser=u.username;role=['admin','shef','adm'].includes(u.role)?u.role:'user';
  try{sessionStorage.setItem('adn_user',curUser)}catch(e){}
  actLog('Hyri në aplikacion','');
  go('home');
@@ -148,7 +148,7 @@ function importMerge(inp){
     const u=getUsers();
     d.perdoruesit.forEach(x=>{
      if(x&&x.username&&!u.some(y=>y.username.toLowerCase()===String(x.username).toLowerCase())){
-      u.push({id:Date.now()+nu,username:String(x.username),password:String(x.password||''),role:(x.role==='admin'||x.role==='shef')?x.role:'user',email:String(x.email||''),pid:parseInt(x.pid)||0,emri:String(x.emri||''),mbiemri:String(x.mbiemri||''),tel:String(x.tel||''),pozita:String(x.pozita||'')});nu++;
+      u.push({id:Date.now()+nu,username:String(x.username),password:String(x.password||''),role:['admin','shef','adm'].includes(x.role)?x.role:'user',email:String(x.email||''),pid:parseInt(x.pid)||0,emri:String(x.emri||''),mbiemri:String(x.mbiemri||''),tel:String(x.tel||''),pozita:String(x.pozita||'')});nu++;
      }
     });
     localStorage.setItem(K13,JSON.stringify(u));
@@ -168,7 +168,7 @@ function importMerge(inp){
 function usMenu(){
  title.textContent='Përdoruesit';
  const u=getUsers();
- app.innerHTML=u.map(x=>`<div class="card"><b>${esc(((x.emri||'')+' '+(x.mbiemri||'')).trim()||x.username)}</b> <span class="pill" style="${x.role==='admin'?'background:#ffe3e3;color:#c92a2a':''}">${x.role==='admin'?'Admin':x.role==='shef'?'Shef ekipi':'Punëtor'}</span>
+ app.innerHTML=u.map(x=>`<div class="card"><b>${esc(((x.emri||'')+' '+(x.mbiemri||'')).trim()||x.username)}</b> <span class="pill" style="${x.role==='admin'?'background:#ffe3e3;color:#c92a2a':''}">${x.role==='admin'?'Admin':x.role==='adm'?'Administrata':x.role==='shef'?'Shef ekipi':'Punëtor'}</span>
   ${x.username===curUser?'<span class="pill" style="background:#d3f9d8;color:#198754">ti</span>':''}
   <div style="font-size:13px;margin:4px 0;color:#51606f">${esc(x.pozita||'')}${x.pozita&&x.tel?' · ':''}${esc(x.tel||'')}${x.email?'<br>'+esc(x.email):''}<br>Përdoruesi: ${esc(x.username)}</div>
   <button class="btn s" onclick="go('usform',${x.id})">Ndrysho të dhënat</button>
@@ -187,7 +187,7 @@ function usForm(id){
  <label>Pozita</label><input type="text" id="u_poz" list="u_pozl" value="${x?esc(x.pozita||''):''}"><datalist id="u_pozl"><option value="Teknik"><option value="Montues"><option value="Shef ekipi"><option value="Magazinier"><option value="Administrator"></datalist>
  <label>Përdoruesi (username)</label><input type="text" id="u_un" autocapitalize="none" value="${x?esc(x.username):''}" ${x?'readonly style="background:#eef1f5"':''}>
  <label>Fjalëkalimi</label><input type="text" id="u_pw" value="${x?esc(x.password):''}">
- <label>Roli</label><select id="u_role"><option value="user" ${x&&x.role==='user'?'selected':''}>Punëtor (AdnVbt)</option><option value="shef" ${x&&x.role==='shef'?'selected':''}>Shef ekipi</option><option value="admin" ${x&&x.role==='admin'?'selected':''}>Admin</option></select>
+ <label>Roli</label><select id="u_role"><option value="user" ${x&&x.role==='user'?'selected':''}>Punëtor (AdnVbt)</option><option value="shef" ${x&&x.role==='shef'?'selected':''}>Shef ekipi</option><option value="adm" ${x&&x.role==='adm'?'selected':''}>Administrata</option><option value="admin" ${x&&x.role==='admin'?'selected':''}>Admin</option></select>
  <button class="btn" onclick="usSave(${x?x.id:0})">Ruaj</button>`;
 }
 function usSave(id){
@@ -724,7 +724,7 @@ const rcomp=r=>r.kompania||'Neotell';
 function rcfg(c,l){const t=RC[c][l];return{s:t[0],e:t[1],k:c==='Neotell'?undefined:c}}
 function rShifra(r){return rcfg(rcomp(r),r.lloji).s}
 function rtFind(sh){for(const c in RC)for(const l in RC[c])if(RC[c][l][0]===sh)return{c,l};return null}
-function rBack(c){go(c==='Neotell'?'neomenu':'cmp',c)}
+function rBack(c){if(role==='adm'){go('home');return}go(c==='Neotell'?'neomenu':'cmp',c)}
 function rBanner(c,t){return c==='Neotell'?'':cmpBanner(c,t)}
 function neoStock(c,lloji,delta,data,shenim){
  const cf=rcfg(c,lloji),a=load(K6);let x=a.find(i=>i.shifra===cf.s);
@@ -745,7 +745,7 @@ function neoMenu(){
 
 /* ---------- FOTO ---------- */
 function fotoCompress(file,max,q){return new Promise(res=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const sc=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.onerror=()=>res(null);im.src=fr.result};fr.onerror=()=>res(null);fr.readAsDataURL(file)})}
-function fotoPick(cb){const i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');i.onchange=()=>{const f=i.files&&i.files[0];if(f)cb(f)};i.click()}
+function fotoPick(cb,multi){const i=document.createElement('input');i.type='file';i.accept='image/*';if(multi)i.multiple=true;i.onchange=()=>{const fs=Array.from(i.files||[]);if(multi)fs.forEach(f=>cb(f));else if(fs[0])cb(fs[0])};i.click()}
 async function fotoCodes(file){
  try{
   if(!('BarcodeDetector' in window))return null;
@@ -776,7 +776,7 @@ function neoSwap(){const a=document.getElementById('n_sr'),b=document.getElement
 function neoShowFoto(id){const r=load(K11).find(x=>x.id===id);if(r&&r.foto)fotoOpen(r.foto)}
 function nzFoto(){
  if(NZ_F.length>=6){alert('Maksimumi 6 foto');return}
- fotoPick(async f=>{const d=await fotoCompress(f,720,.5);if(d){NZ_F.push(d);nzFotoDraw()}});
+ fotoPick(async f=>{if(NZ_F.length>=6)return;const d=await fotoCompress(f,720,.5);if(d&&NZ_F.length<6){NZ_F.push(d);nzFotoDraw()}},true);
 }
 function nzFotoDraw(){const e=document.getElementById('z_fots');if(e)e.innerHTML=fotoImgs(NZ_F)+(NZ_F.length?'<div><a href="#" style="color:#c92a2a" onclick="NZ_F.pop();nzFotoDraw();return false">hiq të fundit</a></div>':'')}
 function neoHyrje(c){
@@ -931,7 +931,7 @@ function wipeAll(){
 const RESTRICT=/go\('usmenu'|go\('actlog'|go\('actedit|go\('netedit|neoDel|go\('rhyrje'|cmpDelItem|go\('cmphyrje'|go\('cmpreg'|delInst|go\('neomenu'|go\('pwmenu'|admDo|go\('admdel'|delMov|delStock|wipeAll|delClient|delNet|delLte|delDef|delNetEdit|doNetDel|delCode|go\('netdel'|go\('fadil'|go\('maghyrje'/;
 function applyRole(){
  if(isAdmin())return;
- document.querySelectorAll('#app button').forEach(b=>{if(RESTRICT.test(b.getAttribute('onclick')||''))b.style.display='none'});
+ document.querySelectorAll('#app button').forEach(b=>{{const c=b.getAttribute('onclick')||'';if(RESTRICT.test(c)&&!(role==='adm'&&c.indexOf("go('rhyrje'")>=0))b.style.display='none'}});
 }
 new MutationObserver(applyRole).observe(app,{childList:true,subtree:true});
 ['delInst','delMov','delStock','delClient','delNet','delLte','delDef','delNetEdit','doNetDel','delCode'].forEach(n=>{
@@ -941,7 +941,7 @@ new MutationObserver(applyRole).observe(app,{childList:true,subtree:true});
 
 function go(p,arg){
  if(!role&&p!=='login')p='login';
- if((p==='fadil'||p==='maghyrje'||p==='netdel'||p==='admdel'||p==='admcat'||p==='cmphyrje'||p==='cmpreg'||p==='rhyrje'||/^(pw|or|neo|us|act)/.test(p))&&!isAdmin()){alert('Nuk ke qasje');return}
+ if((p==='fadil'||p==='maghyrje'||p==='netdel'||p==='admdel'||p==='admcat'||p==='cmphyrje'||p==='cmpreg'||p==='rhyrje'||/^(pw|or|neo|us|act)/.test(p))&&!isAdmin()&&!(role==='adm'&&(p==='rhyrje'||p==='neolist'))){alert('Nuk ke qasje');return}
  back.style.display=(p==='home'||p==='login')?'none':'inline';
  if(p==='login')loginPage();
  else if(p==='home')home();
@@ -2241,7 +2241,7 @@ function orEditSave(id){
 
 /* ---------- NALLOGJE (porosi pune) ---------- */
 const K15='adn_nalogjet',NZ_DAYS=7;
-const isMgr=()=>role==='admin'||role==='shef';
+const isMgr=()=>role==='admin'||role==='shef'||role==='adm';
 const nzAll=()=>{try{return JSON.parse(localStorage.getItem(K15)||'[]')}catch(e){return[]}};
 const nzLive=()=>nzAll().filter(o=>!o.del);
 function nzPut(a){try{localStorage.setItem(K15,JSON.stringify(a))}catch(e){alert('Nuk ka vend të mjaftueshëm')}}
@@ -2410,7 +2410,7 @@ function nzDo(id){
  ${o.adresa?'<div>'+esc(o.adresa)+'</div>':''}${o.pershkrimi?'<div style="margin-top:6px">'+esc(o.pershkrimi)+'</div>':''}
  ${(o.materiale||[]).length?'<div style="margin-top:6px"><b>Materiale të planifikuara:</b> '+mm(o.materiale)+'</div>':''}</div>
  ${matSection()}
- <label style="margin-top:16px">Fotografi (deri 6)</label><div id="z_fots"></div><button class="btn s" style="background:#7048e8" onclick="nzFoto()">📷 Shto foto</button>
+ <label style="margin-top:16px">Fotografi (deri 6)</label><div id="z_fots"></div><button class="btn s" style="background:#7048e8" onclick="nzFoto()">📷 Shto foto (kamera ose galeri)</button>
  <label style="margin-top:16px">Koment (opsional)</label><textarea id="z_kom" rows="3"></textarea>
  <button class="btn" onclick="nzFinish(${id})">✓ E kryer</button>`;
 }
@@ -2636,6 +2636,36 @@ document.title=tr(document.title);
 })();
 </script>
 
-<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* ---------- ROLI "ADMINISTRATA": vetëm nallogje, klientë, hyrje rutera ---------- */
+(function(){
+ const ALLOW=['home','login','list','view','nzmenu','nzlist','nzview','nznew','nzsave','rhyrje','neolist'];
+ const g=go;
+ function admHome(){
+  title.textContent='ADN VBT · Administrata';
+  const nz=(typeof nzLive==='function')?nzLive().filter(o=>o.statusi!=='kryer').length:0;
+  app.innerHTML=`
+  <button class="big" style="background:#d9480f" onclick="go('nzmenu')">Nallogjet<small>${nz} të pa kryera</small></button>
+  <button class="big g" onclick="go('list')">Lista e klientëve<small>${load(K1).length} klientë</small></button>
+  <button class="big" style="background:#5f3dc4" onclick="go('rhyrje','Neotell')">Shto ruter<small>Regjistro ruterin me numër serik (+ foto)</small></button>
+  <button class="btn s" style="background:#343a40" onclick="logout()">Dil (${esc(curUser)})</button>`;
+ }
+ function admHide(){
+  if(role!=='adm')return;
+  document.querySelectorAll('#app button').forEach(b=>{
+   const c=b.getAttribute('onclick')||'';
+   if(/delClient|edit|Edit|go\('new'|nzDel|neoDel|delRouter|go\('nzdo'/.test(c))b.style.display='none';
+  });
+ }
+ go=function(p,a){
+  if(role==='adm'&&!ALLOW.includes(p))p='home';
+  if(role==='adm'&&p==='home'){g('home');admHome();return}
+  g(p,a);
+  if(role==='adm')admHide();
+ };
+ new MutationObserver(admHide).observe(app,{childList:true,subtree:true});
+ if(role==='adm')go('home');
+})();
+</script>
 </body>
 </html>
