@@ -2484,7 +2484,7 @@ function fsApply(list){
    const mx=(a,f)=>a.reduce((n,x)=>Math.max(n,parseInt(f(x))||0),0);
    localStorage.setItem(KDN,String(Math.max(mx(load(K4),x=>x.nr),parseInt(localStorage.getItem(KDN)||'0')||0)));
    localStorage.setItem(KIN,String(Math.max(mx(load(K12),x=>x.nalog),parseInt(localStorage.getItem(KIN)||'0')||0)));
-   const me=load(K13).find(u=>u.username===curUser);if(me)role=(me.role==='admin'||me.role==='shef')?me.role:'user';
+   const me=load(K13).find(u=>u.username===curUser);if(me){const nr=['admin','shef','adm'].includes(me.role)?me.role:'user';if(nr!==role){role=nr;try{go('home')}catch(e){}}};
   }catch(e){}
  }
  return changed;
