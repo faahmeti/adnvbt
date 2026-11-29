@@ -83,7 +83,7 @@ function getUsers(){
 let role=null,curUser=null;
 try{
  const su=sessionStorage.getItem('adn_user'),u=su&&getUsers().find(x=>x.username===su);
- if(u){curUser=u.username;role=['admin','shef','adm','ndert'].includes(u.role)?u.role:'user'}
+ if(u&&!u.mustPw){curUser=u.username;role=['admin','shef','adm','ndert'].includes(u.role)?u.role:'user'}
 }catch(e){}
 const isAdmin=()=>role==='admin';
 function actLog(veprim,detaj){
@@ -129,10 +129,32 @@ function loginDo(){
  const un=document.getElementById('lu').value.trim().toLowerCase(),pw=document.getElementById('lp').value;
  const u=getUsers().find(x=>x.username.toLowerCase()===un&&x.password===pw);
  if(!u){document.getElementById('lerr').textContent='Përdoruesi ose fjalëkalimi nuk është i saktë';return}
+ if(u.mustPw){pwFirst(u.username);return}
  curUser=u.username;role=['admin','shef','adm','ndert'].includes(u.role)?u.role:'user';
  try{sessionStorage.setItem('adn_user',curUser)}catch(e){}
  actLog('Hyri në aplikacion','');
  go('home');
+}
+function pwFirst(un){
+ title.textContent='Fjalëkalim i ri';back.style.display='none';
+ app.innerHTML=`<div class="card" style="background:#fff3bf;margin-top:16px"><b>Hyrja e parë</b><div>Fjalëkalimi që të dha Admini është i përkohshëm. Zgjidh fjalëkalimin tënd që ta dish vetëm ti. Pa këtë hap nuk hapet aplikacioni.</div></div>
+ <label>Fjalëkalimi i ri (të paktën 4 shkronja/numra)</label><input type="password" id="pf1" autocomplete="new-password" style="width:100%;padding:12px;border:1px solid #c5ced8;border-radius:10px;font-size:16px">
+ <label>Përsërite fjalëkalimin e ri</label><input type="password" id="pf2" autocomplete="new-password" style="width:100%;padding:12px;border:1px solid #c5ced8;border-radius:10px;font-size:16px">
+ <div id="pferr" style="color:#c92a2a;margin-top:8px"></div>
+ <button class="btn" style="background:#0b5ed7" onclick="pwFirstSave('${esc(un)}')">Ruaj dhe hyr</button>
+ <button class="btn s" onclick="go('login')">Anulo</button>`;
+}
+function pwFirstSave(un){
+ const a=getUsers(),u=a.find(x=>x.username===un),e=document.getElementById('pferr'),p1=document.getElementById('pf1').value,p2=document.getElementById('pf2').value;
+ if(!u)return;
+ if(p1.length<4){e.textContent='Fjalëkalimi duhet të ketë të paktën 4 shkronja ose numra';return}
+ if(p1!==p2){e.textContent='Dy fjalëkalimet nuk janë njësoj';return}
+ if(p1===u.password){e.textContent='Zgjidh një fjalëkalim ndryshe nga ai që të dha Admini';return}
+ u.password=p1;delete u.mustPw;
+ try{save(K13,a)}catch(x){localStorage.setItem(K13,JSON.stringify(a))}
+ curUser=u.username;role=['admin','shef','adm','ndert'].includes(u.role)?u.role:'user';
+ try{sessionStorage.setItem('adn_user',curUser)}catch(x){}
+ actLog('Ndryshoi fjalëkalimin (hyrja e parë)','');alert('U ruajt! Tani hyr me fjalëkalimin e ri.');go('home');
 }
 function logout(){
  actLog('Doli nga aplikacioni','');
@@ -199,10 +221,11 @@ function usSave(id){
  if(id){
   const x=a.find(u=>u.id===id);if(!x)return;
   if(x.role==='admin'&&rl!=='admin'&&a.filter(u=>u.role==='admin').length<2){alert('Duhet të mbetet të paktën një Admin');return}
+  if(pw!==x.password&&x.username!==curUser)x.mustPw=1;
   x.password=pw;x.role=rl;x.emri=em;x.mbiemri=mb;x.tel=tl;x.email=eml;x.pid=pidv;x.pozita=pz;actLog('Ndryshoi përdoruesin',un);
  }else{
   if(a.some(u=>u.username.toLowerCase()===un.toLowerCase())){alert('Ky përdorues ekziston tashmë');return}
-  a.push({id:Date.now(),username:un,password:pw,role:rl,emri:em,mbiemri:mb,tel:tl,email:eml,pid:pidv,pozita:pz});actLog('Shtoi përdorues',un+' ('+rl+')');
+  a.push({id:Date.now(),username:un,password:pw,mustPw:1,role:rl,emri:em,mbiemri:mb,tel:tl,email:eml,pid:pidv,pozita:pz});actLog('Shtoi përdorues',un+' ('+rl+')');
  }
  localStorage.setItem(K13,JSON.stringify(a));alert('U ruajt!');go('usmenu');
 }
