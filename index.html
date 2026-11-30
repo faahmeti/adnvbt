@@ -465,6 +465,7 @@ function pwForm(id){
  app.innerHTML=`
  <label>Emri</label><input type="text" id="pw_emri" value="${x?esc(x.emri):''}">
  <label>Mbiemri</label><input type="text" id="pw_mbiemri" value="${x?esc(x.mbiemri):''}">
+ <label>Sektori</label><select id="pw_sek"><option value="instalim" ${!x||x.sektori!=='dertim'?'selected':''}>Instalimi</option><option value="dertim" ${x&&x.sektori==='dertim'?'selected':''}>Sektori i dërtimit</option></select>
  <label>Email (kërkohet)</label><input type="text" id="pw_email" autocapitalize="none" inputmode="email" placeholder="emri@gmail.com" value="${x?esc(x.email||''):''}">
  <label>Paga për ditë të plotë (den)</label><input type="tel" inputmode="decimal" id="pw_dita" placeholder="0" value="${x?esc(x.dita):''}">
  <label>Paga për orë (den)</label><input type="tel" inputmode="decimal" id="pw_ora" placeholder="0" value="${x?esc(x.ora):''}">
@@ -478,8 +479,8 @@ function pwSave(id){
  const a=load(K9);
  const em=document.getElementById('pw_email').value.trim();
  if(!EMAIL_RE.test(em)){alert('Shkruaj një email të saktë për punëtorin');return}
- if(id){const x=a.find(p=>p.id===id);if(x){x.emri=emri;x.mbiemri=mb;x.dita=dita;x.ora=ora;x.email=em}}
- else a.push({id:Date.now(),emri,mbiemri:mb,dita,ora,email:em});
+ if(id){const x=a.find(p=>p.id===id);if(x){x.emri=emri;x.mbiemri=mb;x.dita=dita;x.ora=ora;x.email=em;x.sektori=document.getElementById('pw_sek').value}}
+ else a.push({id:Date.now(),emri,mbiemri:mb,dita,ora,email:em,sektori:document.getElementById('pw_sek').value});
  save(K9,a);alert('U ruajt!');go('pwlist');
 }
 function pwList(){
@@ -488,7 +489,7 @@ function pwList(){
  const mon=today().slice(0,7),hs=load(K10);
  app.innerHTML=(a.length?a.map(p=>{const mine=hs.filter(o=>o.pid===p.id),mm=mine.filter(o=>String(o.data).startsWith(mon)),sm=(l,f)=>l.reduce((t,o)=>t+(+o[f]||0),0);return `<div class="card"><b>${esc(pwName(p))}</b>
   <div style="background:#e6fcf5;border-radius:8px;padding:8px;margin:6px 0;color:#1b2430">Këtë muaj: <b>${fmtH(sm(mm,'h'))}</b> · për të marrë: <b>${den(sm(mm,'sum'))}</b><br>Gjithsej (të gjitha): ${fmtH(sm(mine,'h'))} · ${den(sm(mine,'sum'))}</div>
-  <div>Ditë e plotë: <b>${den(p.dita)}</b> · Orë: <b>${den(p.ora)}</b></div>
+  <div><span class="pill">${p.sektori==='dertim'?'Sektori i dërtimit':'Instalimi'}</span> Ditë e plotë: <b>${den(p.dita)}</b> · Orë: <b>${den(p.ora)}</b></div>
   <div style="font-size:13px;color:#51606f">${esc(p.email||'pa email')}${getUsers().filter(u=>u.pid===p.id).map(u=>' · përdoruesi: '+esc(u.username)).join('')}</div>
   <button class="btn s" onclick="go('orraport',${p.id})">Orët dhe paratë</button>
   <button class="btn s" onclick="go('pwform',${p.id})">Ndrysho</button>
@@ -501,10 +502,11 @@ function pwDel(id){
 }
 function orForm(){
  title.textContent='Orari i punëtorit';
- const w=load(K9);
+ const w=load(K9).filter(p=>role!=='ndert'||p.sektori==='dertim');
+ if(role==='ndert'&&!w.length){app.innerHTML='<div class="empty">Nuk ka punëtorë të regjistruar në sektorin e dërtimit. Kërkoji Adminit t\'i caktojë (Punëtorët, pastaj Ndrysho, pastaj Sektori).</div>';return}
  if(!w.length){app.innerHTML='<div class="empty">Regjistro fillimisht një punëtor.</div><button class="btn" onclick="go(\'pwform\')">Regjistro punëtorin</button>';return}
  app.innerHTML=`
- <label>Punëtori</label><select id="or_pun" onchange="orPrev()">${w.map(p=>`<option value="${p.id}">${esc(pwName(p))}</option>`).join('')}</select>
+ <label>Punëtori</label><select id="or_pun" onchange="orPrev()">${w.map(p=>`<option value="${p.id}">${esc(pwName(p))}${role==='ndert'?'':p.sektori==='dertim'?' · dërtim':''}</option>`).join('')}</select>
  <label>Data</label><input type="date" id="or_data" value="${today()}">
  <label>Lloji</label><select id="or_tip" onchange="orPrev()"><option value="ora">Orë (llogaritet pagesa për orë)</option><option value="dita">Ditë e tërë (paga e ditës së plotë)</option></select>
  <label>Fillimi</label><input type="time" id="or_nga" value="08:00" oninput="orPrev()">
@@ -529,6 +531,7 @@ function orSave(next){
  const pid=parseInt(document.getElementById('or_pun').value),tip=document.getElementById('or_tip').value,
   nga=document.getElementById('or_nga').value,deri=document.getElementById('or_deri').value,data=document.getElementById('or_data').value;
  if(!nga||!deri||!data){alert('Plotëso datën, fillimin dhe mbarimin');return}
+ if(role==='ndert'&&!load(K9).some(p=>p.id===pid&&p.sektori==='dertim')){alert('Ky punëtor nuk është në sektorin e dërtimit');return}
  const r=orCalc(pid,tip,nga,deri);
  if(r.h<=0){alert('Fillimi dhe mbarimi nuk mund të jenë të njëjta');return}
  const rec={id:Date.now(),pid,data,tip,nga,deri,h:r.h,sum:r.sum};const a=load(K10);a.unshift(rec);save(K10,a);
@@ -907,6 +910,7 @@ const ADM={
  k3:{n:'Klientët LTE',k:K3,id:x=>x.id,l:x=>x.emri+' · '+(x.adresa||'')+' · '+x.data},
  k4:{n:'Defektet',k:K4,id:x=>x.id,l:x=>(x.nr?'#'+x.nr+' · ':'')+x.emri+' ('+x.lloji+') · '+x.data},
  k12:{n:'Instalimet',k:K12,id:x=>x.id,l:x=>x.tip+(x.kompania?' ('+x.kompania+')':'')+(x.nalog?' · nalog '+x.nalog:'')+' · '+x.emri+' · '+x.data},
+ k16:{n:'Dërtimet (sektori i dërtimit)',get k(){return K16},id:x=>x.id,l:x=>'#'+(x.nr||'-')+' · '+x.kompania+' · '+x.rruga+' · '+x.data},
  k2:{n:'Rrjeti kryesor',k:K2,id:x=>x.id,l:x=>x.fshati+' · '+(x.kutia||'-')+' · '+x.data},
  k6:{n:'Pajisjet në magazinë',k:K6,id:x=>x.shifra,l:x=>x.shifra+' - '+x.emri+' (sasia '+x.sasia+')'},
  k7:{n:'Regjistrimet e magazinës (hyrje/dalje)',k:K7,id:x=>x.id,l:x=>x.data+' · '+x.tip+' '+x.sasia+' '+x.emri+(x.punetori?' · '+x.punetori:'')},
@@ -945,11 +949,11 @@ function admDo(c,all){
  if(!isAdmin()){alert('Vetëm Admini mund të fshijë');return}
  const ids=all?admGet(c).map(x=>x.id):[...document.querySelectorAll('.asel:checked')].map(e=>e.value);
  if(!ids.length){alert('Selekto të paktën një');return}
- if(!confirm('Ti fshij '+ids.length+' regjistrime?'+((c==='k1'||c==='k3'||c==='k4')?'\nMaterialet e përdorura do të kthehen në magazinë.':'')))return;
+ if(!confirm('Ti fshij '+ids.length+' regjistrime?'+((c==='k1'||c==='k3'||c==='k4'||c==='k12'||c==='k16')?'\nMaterialet e përdorura do të kthehen në magazinë.':'')))return;
  if(c==='k5'){const m=moneyMap();ids.forEach(i=>delete m[i]);localStorage.setItem(K5,JSON.stringify(m))}
  else{
   const d=ADM[c];
-  if(c==='k1'||c==='k3'||c==='k4')load(d.k).filter(x=>ids.includes(String(d.id(x)))).forEach(restoreStock);
+  if(c==='k1'||c==='k3'||c==='k4'||c==='k12'||c==='k16')load(d.k).filter(x=>ids.includes(String(d.id(x)))).forEach(restoreStock);
   save(d.k,load(d.k).filter(x=>!ids.includes(String(d.id(x)))));
  }
  admCat(c);
@@ -2498,9 +2502,20 @@ async function nzPdf(id){
  if(!blob)blob=await pdfBlob(d.t,d.r,d.sig,d.photos);
  PDFCUR={blob,name:'ADN-VBT-Nalog-'+o.nr+'.pdf',t:d.t};pdfDownload();
 }
+function nzUndoRouter(o){
+ if(!o.ruter)return;
+ try{
+  const a=load(K11),r=a.find(x=>x.sr===o.ruter.sr&&rcomp(x)===(o.ruter.c||'Neotell'));
+  if(r&&r.status==='dale'&&r.nalog===o.nr){r.status='stok';r.dataDalje='';r.klienti='';delete r.nalog;save(K11,a);neoStock(rcomp(r),r.lloji,1,today(),'Kthim (nalog #'+o.nr+' u fshi) · Sr: '+r.sr)}
+  const k=load(K1);let ch=false;k.forEach(c=>{if(c.ruter&&c.ruter.sr===o.ruter.sr){delete c.ruter;delete c.ruterData;ch=true}});if(ch)save(K1,k);
+ }catch(e){}
+}
 function nzDel(id){
- if(!confirm('Ta fshij këtë nalog?'))return;
- const o=nzAll().find(x=>x.id===id);if(!o)return;o.del=1;nzUpsert(o);actLog('Fshiu nalog','#'+o.nr+' '+o.emri);nzSync();go('nzlist','open');
+ const o0=nzAll().find(x=>x.id===id);
+ if(!confirm('Ta fshij këtë nalog?'+(o0&&o0.statusi==='kryer'&&((o0.materialeKryer||[]).length||o0.ruter)?'\nMaterialet dhe ruteri i përdorur do të kthehen në magazinë.':'')))return;
+ const o=nzAll().find(x=>x.id===id);if(!o)return;
+ if(o.statusi==='kryer'){restoreStock({id:o.id,emri:o.emri,data:'',materiale:o.materialeKryer||[]});nzUndoRouter(o)}
+ o.del=1;nzUpsert(o);actLog('Fshiu nalog','#'+o.nr+' '+o.emri);nzSync();go('nzlist','open');
 }
 function nzDo(id){
  const o=nzLive().find(x=>x.id===id);if(!o||o.punetori!==curUser||o.statusi==='kryer'){go('nzmine');return}
@@ -2832,7 +2847,7 @@ function dtFixSave(id){
  (x.log=x.log||[]).push({t:now,kush:curFullName(),v:'ridergoi',tx});
  save(K16,a);actLog('Ridërgoi punën e dërtimit','#'+x.nr);alert('U ridërgua për verifikim');go('dtlist');
 }
-function dtDel(id){if(role!=='admin'||!confirm('Ta fshij këtë dërtim?'))return;save(K16,load(K16).filter(x=>x.id!==id));go(FS_PAGE[0]==='dtreview'?'dtreview':'dtlist',FS_PAGE[1])}
+function dtDel(id){const r0=load(K16).find(x=>x.id===id);if(role!=='admin'||!confirm('Ta fshij këtë dërtim?'+(r0?delMsg((r0.materiale||[]).length):'')))return;if(r0)restoreStock(r0);save(K16,load(K16).filter(x=>x.id!==id));go(FS_PAGE[0]==='dtreview'?'dtreview':'dtlist',FS_PAGE[1])}
 /* skedarët e kompanive */
 function knList(){
  title.textContent='Nallogjet e kompanive';
@@ -3107,7 +3122,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-11-30-d';
+const APP_VER='2026-12-01-c';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
@@ -3134,13 +3149,27 @@ const APP_VER='2026-11-30-d';
  setTimeout(chk,2500);setInterval(chk,300000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk()});
 })();
+function orIme(mon){
+ title.textContent='Orët dhe paga ime';
+ const w=workerOfUser(curUser);
+ if(!w){app.innerHTML='<div class="empty">Llogaria jote nuk është e lidhur me një punëtor. Kërkoji Adminit ta lidhë (Përdoruesit, pastaj Lidhe me punëtorin).</div>';return}
+ mon=mon||today().slice(0,7);
+ const all=load(K10).filter(o=>o.pid===w.id),m=all.filter(o=>String(o.data).startsWith(mon)).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+ const sm=(l,f)=>l.reduce((t,o)=>t+(+o[f]||0),0);
+ app.innerHTML=`<div class="card"><b>${esc(pwName(w))}</b></div>
+ <label>Muaji</label><input type="month" id="oi_mon" value="${esc(mon)}" onchange="go('orime',this.value)">
+ <div class="card" style="background:#e6fcf5"><div style="font-size:15px">Orë të punuara: <b>${fmtH(sm(m,'h'))}</b></div><div style="font-size:20px;margin-top:4px">Për të marrë: <b>${den(sm(m,'sum'))}</b></div></div>
+ ${m.length?m.map(o=>`<div class="card"><b>${esc(o.data)}</b> · ${o.tip==='dita'?'Ditë e tërë':esc(o.nga)+' - '+esc(o.deri)}<div>${fmtH(o.h)} · ${den(o.sum)}</div></div>`).join(''):'<div class="empty">Nuk ka orë të regjistruara këtë muaj.</div>'}
+ <div class="card" style="background:#f1f3f5;font-size:14px">Gjithsej (të gjitha muajt): ${fmtH(sm(all,'h'))} · ${den(sm(all,'sum'))}</div>`;
+}
 /* ---------- ROLET "ADMINISTRATA" dhe "SEKTORI I DËRTIMIT" ---------- */
 (function(){
- const ALLOW={adm:['home','login','list','view','nzmenu','nzlist','nzview','nznew','nzsave','ntview','rhyrje','neolist','knlist','dtlist','def','orform','msg','msgchat'],
-  ndert:['home','login','nzmine','nzdo','nzview','ntsign','ntview','dtnew','dtlist','dtfix','def','orform','msg','msgchat']};
- const ROUTES={dtreview:dtReview,dtfix:dtFix,ntsign:ntSign,ntview:ntView,ktsign:ktSign,dtnew:dtNew,dtlist:dtList,knlist:knList,msg:msgMenu,msgchat:msgChat};
+ const ALLOW={adm:['home','login','list','view','nzmenu','nzlist','nzview','nznew','nzsave','ntview','rhyrje','neolist','knlist','dtlist','def','orform','orime','msg','msgchat'],
+  ndert:['home','login','nzmine','nzdo','nzview','ntsign','ntview','dtnew','dtlist','dtfix','def','orform','orime','msg','msgchat']};
+ const ROUTES={orime:orIme,dtreview:dtReview,dtfix:dtFix,ntsign:ntSign,ntview:ntView,ktsign:ktSign,dtnew:dtNew,dtlist:dtList,knlist:knList,msg:msgMenu,msgchat:msgChat};
  const RR={dtreview:['admin','shef'],dtfix:['ndert'],ntsign:['admin','shef','user','ndert'],ktsign:['admin','shef','user'],dtnew:['admin','ndert'],dtlist:['admin','adm','ndert'],knlist:['admin','adm'],msg:null,msgchat:null};
  const g=go;
+ const XIME=()=>workerOfUser(curUser)?`<button class="big" style="background:#0b7285" onclick="go('orime')">Orët dhe paga ime<small>Sa orë ke punuar dhe sa para të takojnë</small></button>`:'';
  const XTRA=`<button class="big" style="background:#c92a2a" onclick="go('def')">+ Defekt i ri<small>Regjistro defektin te klienti</small></button><button class="big o" onclick="go('orform')">Orari i punëtorëve<small>Regjistro sa kanë punuar</small></button>`;
 
  function homeSort(){
@@ -3169,13 +3198,13 @@ const APP_VER='2026-11-30-d';
    <button class="big" style="background:#e8590c" onclick="go('knlist')">Nallogjet e kompanive<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button>
    <button class="big g" onclick="go('list')">Lista e klientëve<small>${load(K1).length} klientë</small></button>
    <button class="big" style="background:#5f3dc4" onclick="go('rhyrje','Neotell')">Shto ruter<small>Regjistro ruterin me numër serik (+ foto)</small></button>
-   <button class="big" style="background:#0c8599" onclick="go('dtlist')">Dërtimet<small>${load(K16).length} të regjistruara</small></button>`+XTRA+msgBtn()+
+   <button class="big" style="background:#0c8599" onclick="go('dtlist')">Dërtimet<small>${load(K16).length} të regjistruara</small></button>`+XTRA+XIME()+msgBtn()+
    `<button class="btn s" style="background:#343a40" onclick="logout()">Dil (${esc(curUser)})</button>`;
   }else{
    const mine=nzLive().filter(o=>o.punetori===curUser&&o.statusi!=='kryer').length;
    app.innerHTML=`<button class="big" style="background:#e8590c" onclick="go('nzmine')">Nallogjet e mia<small>${mine} nalloge për ty</small></button>
    <button class="big g" onclick="go('dtnew')">Regjistro punën e bërë sot<small>Nr. rendor automatik · përshkrim, materiale, foto</small></button>
-   <button class="big" style="background:#0c8599" onclick="go('dtlist')">Puna ime e regjistruar<small>${load(K16).filter(x=>x.user===curUser).length} gjithsej · ${load(K16).filter(x=>x.user===curUser&&dtSt(x)==='pritje').length} në pritje · ${load(K16).filter(x=>x.user===curUser&&dtSt(x)==='refuzuar').length} të refuzuara</small></button>`+XTRA+msgBtn()+
+   <button class="big" style="background:#0c8599" onclick="go('dtlist')">Puna ime e regjistruar<small>${load(K16).filter(x=>x.user===curUser).length} gjithsej · ${load(K16).filter(x=>x.user===curUser&&dtSt(x)==='pritje').length} në pritje · ${load(K16).filter(x=>x.user===curUser&&dtSt(x)==='refuzuar').length} të refuzuara</small></button>`+XTRA+XIME()+msgBtn()+
    `<button class="btn s" style="background:#343a40" onclick="logout()">Dil (${esc(curUser)})</button>`;
   }
  }
@@ -3198,7 +3227,7 @@ const APP_VER='2026-11-30-d';
   if(al&&p==='home'){FS_PAGE=['home'];back.style.display='none';mkHome();homeSort();return}
   g(p,a);
   if(p==='home'&&!al){
-   let h=msgBtn();
+   let h=XIME()+msgBtn();
    if(role==='admin'||role==='shef')h=`<button class="big" style="background:#0c8599" onclick="go('dtreview')">Shiko punën e bërë nga sektori i dërtimit<small>${load(K16).filter(x=>dtSt(x)==='pritje').length} në pritje të verifikimit</small></button>`+h;
    if(role==='admin')h=`<button class="big" style="background:#e8590c" onclick="go('knlist')">Nallogjet e kompanive<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button>`+h;
    app.insertAdjacentHTML('afterbegin',h);homeSort();
