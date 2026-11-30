@@ -1836,6 +1836,7 @@ function viewClient(id){
  ${(x.materiale||[]).map(m=>`<tr><td>${esc(m.emri)} (${esc(m.shifra)})${m.sr?'<br><span style="font-weight:400;font-size:13px">Sr: '+esc(m.sr)+(m.gpon?' · GPON: '+esc(m.gpon):'')+'</span>':''}</td><td>${m.q}</td></tr>`).join('')||'<tr><td colspan="2" style="color:#7a8794">Nuk ka materiale të regjistruara</td></tr>'}
  </table></div>
  ${x.shenime?`<div class="card"><b>Shënime</b><div>${esc(x.shenime)}</div></div>`:''}
+ ${ktCard(x)}
  ${x.nenshkrimi?`<div class="card"><b>Nënshkrimi</b><img class="sig" src="${x.nenshkrimi}"></div>`:''}
  <button class="btn s" style="background:#1971c2" onclick="printOne(${x.id})">Ruaj PDF</button>
  <button class="btn r" onclick="delClient(${x.id})">Fshi klientin</button>`;
@@ -2460,6 +2461,7 @@ function nzView(id){
   ${(o.materialeKryer||[]).length?'<div>'+mm(o.materialeKryer)+'</div>':''}${o.koment?'<div>'+esc(o.koment)+'</div>':''}${(o.fotot||[]).length?'<div style="margin-top:6px"><b>Foto</b><div>'+fotoImgs(o.fotot)+'</div></div>':''}</div>`;
  }
  if(o.statusi!=='kryer'&&o.punetori===curUser)h+=`<button class="btn" onclick="go('nzdo',${o.id})">Përgjigju / shëno si e kryer</button>`;
+ {const cc=load(K1).find(c=>c.kontrata&&String(c.emri).trim().toLowerCase()===String(o.emri).trim().toLowerCase());if(cc&&role!=='adm')h+=`<button class="btn s" style="background:#198754" onclick="go('view',${cc.id})">✍ Kontrata e klientit (nënshkrim)</button>`}
  if(o.kompFile)h+=`<button class="btn s" style="background:#e8590c" onclick="knOpen(${o.kompFile})">📎 Hap skedarin e kompanisë</button>`;
  h+=`<button class="btn s" style="background:#1971c2" onclick="nzPdf(${o.id})">Ruaj PDF</button>`;
  if(role==='admin')h+=`<button class="btn s" style="background:#e67700" onclick="go('nzedit',${o.id})">Ndrysho nalogun</button><button class="btn s r" onclick="nzDel(${o.id})">Fshi nalogun</button>`;
@@ -2841,12 +2843,69 @@ function msgSend(k){
  t.value='';msgThread();setTimeout(()=>window.scrollTo(0,document.body.scrollHeight),30);
 }
 function msgBtn(){const u=msgUnread();return `<button class="big" style="background:#1971c2" onclick="go('msg')">💬 Mesazhet${u?` <span class="pill" style="background:#e03131;color:#fff">${u}</span>`:''}<small>Komunikim me përdoruesit e tjerë</small></button>`}
+
+/* ---------- KONTRATA E KLIENTIT ---------- */
+function ktCard(x){
+ const k=x.kontrata,adm=role==='admin'||role==='adm';
+ return `<div class="card"><b>Kontrata e klientit</b>
+ ${k?`<div style="margin-top:4px">${esc(k.emri)}</div><button class="btn s" onclick="ktOpen(${x.id})">Hap kontratën</button>`:'<div style="color:#7a8794;margin-top:4px">Nuk ka kontratë të ngarkuar.</div>'}
+ ${adm?`<button class="btn s" style="background:#e8590c" onclick="ktUpload(${x.id})">📎 ${k?'Ndrysho':'Shto'} kontratën (skedar)</button>`:''}
+ ${k&&role==='admin'?`<button class="btn s r" onclick="ktDel(${x.id})">Fshi kontratën</button>`:''}
+ ${k&&x.kontrataNensh?`<div style="margin-top:10px"><b>Nënshkrimi i klientit</b><img class="sig" src="${x.kontrataNensh}"><div style="font-size:13px;color:#51606f">${esc(String(x.kontrataData||'').slice(0,16).replace('T',' '))} · ${esc(x.kontrataNga||'')}</div></div>`:''}
+ ${k&&role!=='adm'?`<button class="btn" style="background:#198754" onclick="go('ktsign',${x.id})">✍ ${x.kontrataNensh?'Nënshkruaj përsëri':'Nënshkrimi i klientit në kontratë'}</button>`:''}</div>`;
+}
+function ktUpload(id){
+ const i=document.createElement('input');i.type='file';i.accept='image/*,application/pdf,.doc,.docx';
+ i.onchange=async()=>{
+  const f=i.files[0];if(!f)return;
+  let d;
+  if(/^image\//.test(f.type))d=await fotoCompress(f,1600,.75);
+  else d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.onerror=()=>r(null);fr.readAsDataURL(f)});
+  if(!d){alert('Skedari nuk u lexua');return}
+  if(d.length>1700000){alert('Skedari është shumë i madh (maks. rreth 1.2 MB). Dërgoje si foto ose më të vogël.');return}
+  const a=load(K1),x=a.find(c=>c.id===id);if(!x)return;
+  x.kontrata={emri:f.name,mime:f.type||'',data:d};delete x.kontrataNensh;delete x.kontrataData;delete x.kontrataNga;
+  save(K1,a);actLog('Shtoi kontratë',x.emri);go('view',id);
+ };
+ i.click();
+}
+function ktOpen(id){
+ const x=load(K1).find(c=>c.id===id);if(!x||!x.kontrata)return;
+ const k=x.kontrata;
+ if(/^data:image/.test(k.data)){fotoOpen(k.data);return}
+ try{
+  const p=k.data.split(','),mime=(p[0].match(/data:([^;]*)/)||[])[1]||'application/octet-stream',bin=atob(p[1]),u=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const url=URL.createObjectURL(new Blob([u],{type:mime})),a=document.createElement('a');a.href=url;a.target='_blank';a.download=k.emri;document.body.appendChild(a);a.click();a.remove();
+ }catch(e){alert('Nuk u hap skedari')}
+}
+function ktDel(id){
+ if(role!=='admin'||!confirm('Ta fshij kontratën?'))return;
+ const a=load(K1),x=a.find(c=>c.id===id);if(!x)return;
+ delete x.kontrata;delete x.kontrataNensh;delete x.kontrataData;delete x.kontrataNga;save(K1,a);go('view',id);
+}
+function ktSign(id){
+ const x=load(K1).find(c=>c.id===id);if(!x||!x.kontrata){go('list');return}
+ title.textContent='Nënshkrimi i klientit';
+ app.innerHTML=`<div class="card"><b>${esc(x.emri)}</b><div style="font-size:13px;color:#51606f">Kontrata: ${esc(x.kontrata.emri)}</div>
+ <button class="btn s" onclick="ktOpen(${id})">Hap kontratën për ta lexuar</button></div>
+ <label>Klienti <b>${esc(x.emri)}</b> nënshkruan këtu</label><canvas id="kt_sig"></canvas>
+ <button type="button" class="btn s" onclick="sigClear('kt_sig')">Fshi nënshkrimin</button>
+ <button class="btn" style="background:#198754" onclick="ktSignSave(${id})">Ruaj nënshkrimin</button>`;
+ sigInit('kt_sig');
+}
+function ktSignSave(id){
+ const s=sigData('kt_sig');if(!s){alert('Klienti duhet të nënshkruajë');return}
+ const a=load(K1),x=a.find(c=>c.id===id);if(!x)return;
+ x.kontrataNensh=s;x.kontrataData=new Date().toISOString();x.kontrataNga=curFullName();
+ save(K1,a);actLog('Nënshkrim kontrate',x.emri);alert('U ruajt nënshkrimi i klientit');go('view',id);
+}
 /* ---------- ROLET "ADMINISTRATA" dhe "SEKTORI I DËRTIMIT" ---------- */
 (function(){
  const ALLOW={adm:['home','login','list','view','nzmenu','nzlist','nzview','nznew','nzsave','rhyrje','neolist','knlist','dtlist','def','orform','msg','msgchat'],
   ndert:['home','login','nzmine','nzdo','nzview','dtnew','dtlist','def','orform','msg','msgchat']};
- const ROUTES={dtnew:dtNew,dtlist:dtList,knlist:knList,msg:msgMenu,msgchat:msgChat};
- const RR={dtnew:['admin','ndert'],dtlist:['admin','adm','ndert'],knlist:['admin','adm'],msg:null,msgchat:null};
+ const ROUTES={ktsign:ktSign,dtnew:dtNew,dtlist:dtList,knlist:knList,msg:msgMenu,msgchat:msgChat};
+ const RR={ktsign:['admin','shef','user'],dtnew:['admin','ndert'],dtlist:['admin','adm','ndert'],knlist:['admin','adm'],msg:null,msgchat:null};
  const g=go;
  const XTRA=`<button class="big" style="background:#c92a2a" onclick="go('def')">+ Defekt i ri<small>Regjistro defektin te klienti</small></button><button class="big o" onclick="go('orform')">Orari i punëtorëve<small>Regjistro sa kanë punuar</small></button>`;
  function mkHome(){
