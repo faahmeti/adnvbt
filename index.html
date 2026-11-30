@@ -46,8 +46,8 @@ img.sig{width:100%;border:1px solid #dde3ea;border-radius:10px;background:#fff;m
 <meta name="theme-color" content="#0b5ed7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ADN VBT">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="icon" type="image/png" href="icon-192.png?v=2">
 </head>
 <body>
 <header><button id="back" style="display:none" onclick="go('home')">←</button><span id="title">ADN VBT</span></header>
@@ -213,22 +213,31 @@ function usForm(id){
  <label>Roli</label><select id="u_role"><option value="user" ${x&&x.role==='user'?'selected':''}>Punëtor (AdnVbt)</option><option value="shef" ${x&&x.role==='shef'?'selected':''}>Shef ekipi</option><option value="adm" ${x&&x.role==='adm'?'selected':''}>Administrata</option><option value="ndert" ${x&&x.role==='ndert'?'selected':''}>Sektori i dërtimit</option><option value="admin" ${x&&x.role==='admin'?'selected':''}>Admin</option></select>
  <button class="btn" onclick="usSave(${x?x.id:0})">Ruaj</button>`;
 }
+function usMailInfo(un,pw,em,emri,reset){
+ if(!em||!mailUrl())return false;
+ let base='https://faahmeti.github.io/adnvbt/';
+ if(/^https?:/.test(location.protocol))base=location.origin+location.pathname.replace(/[^\/]*$/,'');
+ const link=base+'#u='+mailUrl()+'&k='+encodeURIComponent(mailKey()).replace(/!/g,'%21');
+ mailQueue({type:'email',to:em,subject:reset?'ADN VBT - fjalëkalimi i ri i përkohshëm':'ADN VBT - llogaria jote u regjistrua',
+  body:'Përshëndetje'+(emri?' '+emri:'')+',\n\n'+(reset?'Fjalëkalimi yt në aplikacionin ADN VBT u ndryshua nga Admini.':'Je regjistruar në aplikacionin ADN VBT.')+'\n\nPërdoruesi (username): '+un+'\nFjalëkalimi i përkohshëm: '+pw+'\n\nHapi 1: hape këtë link në telefon (Chrome në Android, Safari në iPhone):\n'+link+'\n\nHapi 2: instalo aplikacionin (Chrome: tri pikat ⋮ pastaj "Instalo aplikacionin"; iPhone: Share pastaj "Add to Home Screen").\n\nHapi 3: hyr me username dhe fjalëkalimin e mësipërm. Herën e parë aplikacioni do të të kërkojë të zgjedhësh fjalëkalimin tënd.\n\nMos e ndaj këtë email dhe linkun me persona të tjerë.\n\nADN VBT'});
+ return true;
+}
 function usSave(id){
  const un=document.getElementById('u_un').value.trim(),pw=document.getElementById('u_pw').value,rl=document.getElementById('u_role').value,em=document.getElementById('u_emri').value.trim(),mb=document.getElementById('u_mbiemri').value.trim(),tl=document.getElementById('u_tel').value.trim(),eml=document.getElementById('u_email').value.trim(),pz=document.getElementById('u_poz').value.trim();
  if(!un||!pw){alert('Shkruaj përdoruesin dhe fjalëkalimin');return}
  if(!EMAIL_RE.test(eml)){alert('Shkruaj një email të saktë');return}
  const pidv=parseInt(document.getElementById('u_pid').value)||0;
- const a=getUsers();
+ const a=getUsers();let sentMail=false;
  if(id){
   const x=a.find(u=>u.id===id);if(!x)return;
   if(x.role==='admin'&&rl!=='admin'&&a.filter(u=>u.role==='admin').length<2){alert('Duhet të mbetet të paktën një Admin');return}
-  if(pw!==x.password&&x.username!==curUser)x.mustPw=1;
+  if(pw!==x.password&&x.username!==curUser){x.mustPw=1;sentMail=usMailInfo(x.username,pw,eml,em,true)}
   x.password=pw;x.role=rl;x.emri=em;x.mbiemri=mb;x.tel=tl;x.email=eml;x.pid=pidv;x.pozita=pz;actLog('Ndryshoi përdoruesin',un);
  }else{
   if(a.some(u=>u.username.toLowerCase()===un.toLowerCase())){alert('Ky përdorues ekziston tashmë');return}
-  a.push({id:Date.now(),username:un,password:pw,mustPw:1,role:rl,emri:em,mbiemri:mb,tel:tl,email:eml,pid:pidv,pozita:pz});actLog('Shtoi përdorues',un+' ('+rl+')');
+  a.push({id:Date.now(),username:un,password:pw,mustPw:1,role:rl,emri:em,mbiemri:mb,tel:tl,email:eml,pid:pidv,pozita:pz});actLog('Shtoi përdorues',un+' ('+rl+')');sentMail=usMailInfo(un,pw,eml,em,false);
  }
- localStorage.setItem(K13,JSON.stringify(a));alert('U ruajt!');go('usmenu');
+ localStorage.setItem(K13,JSON.stringify(a));alert('U ruajt!'+(sentMail?' Email me të dhënat u dërgua te '+eml+'.':(id?'':' (Email nuk u dërgua: sinkronizimi me email nuk është i ndezur.)')));go('usmenu');
 }
 function usDel(id){
  if(!isAdmin())return;
@@ -3098,7 +3107,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-11-30-b';
+const APP_VER='2026-11-30-d';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
