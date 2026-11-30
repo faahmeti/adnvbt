@@ -2271,7 +2271,7 @@ const nzAll=()=>{try{return JSON.parse(localStorage.getItem(K15)||'[]')}catch(e)
 const nzLive=()=>nzAll().filter(o=>!o.del);
 function nzPut(a){try{localStorage.setItem(K15,JSON.stringify(a))}catch(e){alert('Nuk ka vend të mjaftueshëm')}}
 function nzUpsert(o){o.upd=Date.now();const a=nzAll(),i=a.findIndex(x=>x.id===o.id);if(i>=0)a[i]=o;else a.push(o);nzPut(a)}
-function nzNr(){return nzAll().reduce((m,o)=>Math.max(m,o.nr||0),0)+1}
+function nzNr(){return Math.max(1,nzLive().reduce((m,o)=>Math.max(m,o.nr||0),0))+1}
 function nzDays(o){return Math.floor((Date.now()-new Date(o.krijuar).getTime())/86400000)}
 function nzOverdue(){return nzLive().filter(o=>o.statusi!=='kryer'&&nzDays(o)>NZ_DAYS)}
 function nzName(u){const x=getUsers().find(z=>z.username===u);return x?((x.emri||'')+' '+(x.mbiemri||'')).trim()||x.username:(u||'')}
@@ -2290,7 +2290,7 @@ async function nzSync(){
 function nzRows(o){
  const mm=a=>(a||[]).map(m=>['-',(m.shifra||'')+'  '+(m.emri||'')+'  x'+m.q+(m.sr?'  Sr: '+m.sr:'')]);
  const dt=t=>t?String(t).slice(0,10)+' '+String(t).slice(11,16):'';
- let r=[['Nr. i nalogut','#'+o.nr],['Statusi',o.statusi==='kryer'?'I KRYER':'I pa kryer'],['Lloji i punes',o.lloji+(o.objekti?' - '+o.objekti:'')],['Emri / klienti',o.emri],['Adresa',o.adresa],['Punetori',o.punetoriEmri],['Email i punetorit',o.punetoriEmail||emailOfUser(o.punetori)],['Krijuar',dt(o.krijuar)+(o.krijuarEmri?' nga '+o.krijuarEmri:'')],['Pershkrimi',o.pershkrimi],['Shefi i ekipes',o.shefiEmri]].filter(a=>a[1]!==''&&a[1]!=null&&a[1]!==undefined);
+ let r=[['Nr. i nalogut','#'+o.nr],['Statusi',o.statusi==='kryer'?'I KRYER':'I pa kryer'],['Lloji i punes',o.lloji+(o.objekti?' - '+o.objekti:'')],['Emri / klienti',o.emri],['Adresa',o.adresa],['Punetori',o.punetoriEmri],['Email i punetorit',o.punetoriEmail||emailOfUser(o.punetori)],['Krijuar',dt(o.krijuar)+(o.krijuarEmri?' nga '+o.krijuarEmri:'')],['Pershkrimi',o.pershkrimi],['Dhene nga',o.shefiEmri]].filter(a=>a[1]!==''&&a[1]!=null&&a[1]!==undefined);
  if((o.materiale||[]).length)r=r.concat([['#','Materialet e planifikuara']],mm(o.materiale));
  if(o.statusi==='kryer'){
   r=r.concat([['#','Pergjigja e punetorit'],['Kryer me',dt(o.kryer)],['Kryer nga',o.kryerEmri||o.kryerNga]]);
@@ -2341,11 +2341,20 @@ function nzHome(){
  if(Date.now()-NZ_LAST>20000&&mailUrl())nzSync().then(ok=>{if(ok&&title.textContent==='ADN VBT'&&app.querySelector('.big')){const sc=window.scrollY;go('home');window.scrollTo(0,sc)}});
 }
 const NZ_OBJ=['Banesë','Institucion','Shtëpi'];
+function ntSigText(n){
+ try{const c=document.createElement('canvas');c.width=320;c.height=80;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,320,80);g.fillStyle='#10286b';g.font='italic 34px "Brush Script MT","Segoe Script",cursive,serif';g.textBaseline='middle';let t=String(n||''),sz=34;while(g.measureText(t).width>300&&sz>14){sz-=2;g.font='italic '+sz+'px "Brush Script MT","Segoe Script",cursive,serif'}g.fillText(t,10,40);return c.toDataURL('image/png')}catch(e){return ''}
+}
+function nzKtBadge(o){
+ if(!o.kontrId)return '';
+ const r=load(K19).find(x=>x.id===o.kontrId);if(!r)return '';
+ return r.signed?'<div><span class="pill" style="background:#d3f9d8;color:#198754">✍ Kontratë e nënshkruar</span></div>':'<div><span class="pill" style="background:#ffe8cc;color:#d9480f">📄 Kontratë pa nënshkruar</span></div>';
+}
 function nzCard(o){
  const d=nzDays(o),late=o.statusi!=='kryer'&&d>NZ_DAYS;
  return `<div class="card" style="${late?'border-left:5px solid #c92a2a':o.statusi==='kryer'?'border-left:5px solid #198754':''}"><b>#${o.nr} · ${esc(o.emri)}</b>
  <span class="pill" style="${o.statusi==='kryer'?'background:#d3f9d8;color:#198754':'background:#fff3bf;color:#a65f00'}">${o.statusi==='kryer'?'E kryer':'E pa kryer'}</span>
  <div>${esc(o.lloji)}${o.objekti?' · '+esc(o.objekti):''}</div>
+ ${nzKtBadge(o)}
  <div>Punëtori: <b>${esc(o.punetoriEmri)}</b></div>
  <div style="font-size:13px;color:${late?'#c92a2a':'#51606f'}">${esc(String(o.krijuar).slice(0,10))} · ${o.statusi==='kryer'?'kryer '+esc(String(o.kryer).slice(0,10)):d+' ditë'+(late?' ⚠':'')}</div>
  <button class="btn s" onclick="go('nzview',${o.id})">Hap</button></div>`;
@@ -2432,8 +2441,8 @@ function nzNew(){
  ${nzRouterSel(null)}
  ${ntKtSection(null)}
  ${matSection()}
- <label style="margin-top:16px">Shefi i ekipës (emri dhe mbiemri)</label><input type="text" id="z_shef" value="${esc(role==='shef'?curFullName():'')}">
- <label>Nënshkrimi i shefit të ekipës</label><canvas id="z_sig"></canvas>
+ <div class="card" style="background:#e7f5ff;margin-top:16px">Nalogu jepet nga: <b>${esc(curFullName())}</b><div style="font-size:13px;color:#51606f">Emri vendoset automatikisht.</div></div>
+ <label>Nënshkrimi (me gisht)</label><canvas id="z_sig"></canvas>
  <button type="button" class="btn s" onclick="sigClear('z_sig')">Fshi nënshkrimin</button>
  <button class="btn" onclick="nzSave()">Ruaj dhe dërgo në email</button>`;
  sigInit('z_sig');
@@ -2444,7 +2453,7 @@ function nzSave(){
  const emri=g('z_emri');if(!emri){alert('Shkruaj emrin');return}
  const lloji=g('z_lloji'),pun=document.getElementById('z_pun').value;
  const o={id:Date.now(),nr:nzNr(),punetori:pun,punetoriEmri:nzName(pun),pid:(workerOfUser(pun)||{}).id||0,punetoriEmail:emailOfUser(pun),lloji,objekti:lloji==='Instalim'?g('z_obj'):'',emri,adresa:g('z_adresa'),pershkrimi:g('z_desc'),
-  materiale:matNames(matRead()),ruter:nzRouterRead(),shefiEmri:g('z_shef'),shefNenshkrim:sigData('z_sig'),krijuar:new Date().toISOString(),krijuarNga:curUser,krijuarEmri:curFullName(),statusi:'hapur'};
+  materiale:matNames(matRead()),ruter:nzRouterRead(),shefiEmri:curFullName(),shefNenshkrim:sigData('z_sig')||ntSigText(curFullName()),krijuar:new Date().toISOString(),krijuarNga:curUser,krijuarEmri:curFullName(),statusi:'hapur'};
  ntSaveRec(o);nzUpsert(o);actLog('Shtoi nalog','#'+o.nr+' '+emri+' → '+o.punetoriEmri);
  alert('U ruajt! Nr. i nalogut: '+o.nr);pdfOffer('z',o);nzSync();go('nzlist','open');
 }
@@ -2457,7 +2466,7 @@ function nzView(id){
  ${o.adresa?'<div>Adresa: '+esc(o.adresa)+'</div>':''}
  ${(o.materiale||[]).length?'<div style="margin-top:6px"><b>Materialet e planifikuara</b><div>'+mm(o.materiale)+'</div></div>':''}
  ${o.ruter?'<div style="margin-top:6px">Ruteri: <b>'+esc(o.ruter.sr)+'</b> · '+esc(o.ruter.lloji||'')+(o.ruter.gpon?' · GPON '+esc(o.ruter.gpon):'')+'</div>':''}
- ${o.shefiEmri?'<div style="margin-top:6px">Shefi i ekipës: <b>'+esc(o.shefiEmri)+'</b></div>':''}
+ ${o.shefiEmri?'<div style="margin-top:6px">Dhënë nga: <b>'+esc(o.shefiEmri)+'</b></div>':''}
  ${o.shefNenshkrim?'<img src="'+o.shefNenshkrim+'" style="max-width:100%;max-height:110px;background:#fff">':''}</div>`;
  if(o.statusi==='kryer'){
   h+=`<div class="card" style="background:#ebfbee"><b>Përgjigjja e punëtorit</b><div>Kryer nga: <b>${esc(o.kryerEmri||o.kryerNga)}</b> · ${esc(String(o.kryer).slice(0,16).replace('T',' '))}</div>
@@ -2941,10 +2950,53 @@ function ntSaveRec(o){
  else{r={id:Date.now()+1,emri:NZ_KT.emri,pages:NZ_KT.pages,signed:0,nalog:o.id};a.unshift(r);o.kontrId=r.id}
  save(K19,a);
 }
+
+async function ntPdfBlob(pages){
+ const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+ const put=b=>{if(typeof b==='string')b=enc.encode(b);parts.push(b);len+=b.length};
+ const obj=(n,fn)=>{offs[n]=len;put(n+' 0 obj\n');fn();put('\nendobj\n')};
+ const imgs=[];
+ for(const p of pages){
+  const im=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=p});
+  if(!im)continue;
+  const bin=atob(p.split(',')[1]),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);
+  imgs.push({w:im.naturalWidth,h:im.naturalHeight,u});
+ }
+ const n=imgs.length;if(!n)return null;
+ put('%PDF-1.4\n');
+ obj(1,()=>put('<< /Type /Catalog /Pages 2 0 R >>'));
+ obj(2,()=>put('<< /Type /Pages /Count '+n+' /Kids ['+imgs.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>'));
+ imgs.forEach((im,i)=>{
+  const pg=3+i*3,ct=pg+1,ix=pg+2,W=595,H=Math.round(595*im.h/im.w);
+  obj(pg,()=>put('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /XObject << /Im0 '+ix+' 0 R >> >> /Contents '+ct+' 0 R >>'));
+  const cs='q '+W+' 0 0 '+H+' 0 0 cm /Im0 Do Q';
+  obj(ct,()=>put('<< /Length '+cs.length+' >>\nstream\n'+cs+'\nendstream'));
+  obj(ix,()=>{put('<< /Type /XObject /Subtype /Image /Width '+im.w+' /Height '+im.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+im.u.length+' >>\nstream\n');put(im.u);put('\nendstream')});
+ });
+ const total=3+n*3,xr=len;
+ put('xref\n0 '+total+'\n0000000000 65535 f \n');
+ for(let k=1;k<total;k++)put(String(offs[k]).padStart(10,'0')+' 00000 n \n');
+ put('trailer\n<< /Size '+total+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF');
+ return new Blob(parts,{type:'application/pdf'});
+}
+async function ntDownload(id){
+ const r=load(K19).find(x=>x.id===id);if(!r)return;
+ const b=await ntPdfBlob(r.pages);if(!b){alert('Nuk u krijua PDF');return}
+ const nz=nzAll().find(o=>o.kontrId===id);
+ PDFCUR={blob:b,name:'ADN-VBT-Kontrata'+(nz?'-'+nz.nr:'')+(r.signed?'-nenshkruar':'')+'.pdf',t:'Kontrata'};pdfDownload();
+}
+function ntPrint(id){
+ const r=load(K19).find(x=>x.id===id);if(!r)return;
+ if(!document.getElementById('ntprintcss')){const st=document.createElement('style');st.id='ntprintcss';st.textContent='#ntprint{display:none}@media print{body>*:not(#ntprint){display:none!important}#ntprint{display:block!important}#ntprint img{width:100%;page-break-after:always;display:block}}';document.head.appendChild(st)}
+ let d=document.getElementById('ntprint');if(d)d.remove();
+ d=document.createElement('div');d.id='ntprint';d.innerHTML=r.pages.map(p=>'<img src="'+p+'">').join('');document.body.appendChild(d);
+ setTimeout(()=>{window.print();setTimeout(()=>{const e=document.getElementById('ntprint');if(e)e.remove()},1500)},300);
+}
 function ntView(id){
  const r=load(K19).find(x=>x.id===id);if(!r){go('home');return}
  title.textContent='Kontrata';
- app.innerHTML=`<div class="card"><b>${esc(r.emri)}</b><div>${r.signed?'E nënshkruar nga klienti · '+esc(String(r.data||'').slice(0,16).replace('T',' '))+' · '+esc(r.nga||''):'Pa nënshkruar'}</div></div>`+
+ app.innerHTML=`<div class="card"><b>${esc(r.emri)}</b><div>${r.signed?'E nënshkruar nga klienti · '+esc(String(r.data||'').slice(0,16).replace('T',' '))+' · '+esc(r.nga||''):'Pa nënshkruar'}</div></div>
+ <button class="btn s" style="background:#1971c2" onclick="ntDownload(${id})">⬇ Ruaj / shkarko PDF</button><button class="btn s" style="background:#495057" onclick="ntPrint(${id})">🖨 Printo</button>`+
  r.pages.map(p=>`<img src="${p}" style="width:100%;display:block;margin:8px 0;border:1px solid #c5ced8" onclick="fotoOpen(this.src)">`).join('');
 }
 function ntSign(id){
@@ -2990,6 +3042,24 @@ function ntSaveSign(){
  const RR={ntsign:['admin','shef','user','ndert'],ktsign:['admin','shef','user'],dtnew:['admin','ndert'],dtlist:['admin','adm','ndert'],knlist:['admin','adm'],msg:null,msgchat:null};
  const g=go;
  const XTRA=`<button class="big" style="background:#c92a2a" onclick="go('def')">+ Defekt i ri<small>Regjistro defektin te klienti</small></button><button class="big o" onclick="go('orform')">Orari i punëtorëve<small>Regjistro sa kanë punuar</small></button>`;
+
+ function homeSort(){
+  try{
+   const kids=Array.from(app.children),top=[],nal=[],big=[],tail=[];
+   const key=b=>{const c=b.cloneNode(true);c.querySelectorAll('small,span').forEach(x=>x.remove());return c.textContent.replace(/^[^A-Za-zÀ-žЀ-ӿ0-9]+/,'').trim().toLowerCase()};
+   kids.forEach(k=>{
+    if(k.tagName!=='BUTTON'){top.push(k);return}
+    const o=k.getAttribute('onclick')||'';
+    if(/go\('(nzmenu|knlist|nzmine)'/.test(o))nal.push(k);
+    else if(k.classList.contains('big'))big.push(k);
+    else tail.push(k);
+   });
+   const pr=k=>{const o=k.getAttribute('onclick')||'';return /nzmenu/.test(o)?0:/nzmine/.test(o)?1:2};nal.sort((a,b)=>pr(a)-pr(b));
+   big.sort((a,b)=>key(a).localeCompare(key(b),'sq'));
+   const lo=tail.filter(k=>/logout/.test(k.getAttribute('onclick')||'')),rest=tail.filter(k=>lo.indexOf(k)<0);
+   top.concat(nal,big,rest,lo).forEach(k=>app.appendChild(k));
+  }catch(e){}
+ }
  function mkHome(){
   title.textContent='ADN VBT · '+(role==='adm'?'Administrata':'Sektori i dërtimit');
   if(role==='adm'){
@@ -3024,17 +3094,17 @@ function ntSaveSign(){
    if((rr&&!rr.includes(role))||(al&&!al.includes(p))){p='home'}
    else{FS_PAGE=[p,a];back.style.display='inline';ROUTES[p](a);hide();return}
   }
-  if(al&&p==='home'){FS_PAGE=['home'];back.style.display='none';mkHome();return}
+  if(al&&p==='home'){FS_PAGE=['home'];back.style.display='none';mkHome();homeSort();return}
   g(p,a);
   if(p==='home'&&!al){
    let h=msgBtn();
    if(role==='admin')h=`<button class="big" style="background:#e8590c" onclick="go('knlist')">Nallogjet e kompanive<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button><button class="big" style="background:#0c8599" onclick="go('dtlist')">Dërtimet<small>${load(K16).length} të regjistruara</small></button>`+h;
-   app.insertAdjacentHTML('afterbegin',h);
+   app.insertAdjacentHTML('afterbegin',h);homeSort();
   }
   hide();
  };
  new MutationObserver(hide).observe(app,{childList:true,subtree:true});
- if(role==='adm'||role==='ndert')go('home');
+ if(role)go('home');
 })();
 </script>
 </body>
