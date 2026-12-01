@@ -3124,7 +3124,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-01-e';
+const APP_VER='2026-12-01-f';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
@@ -3275,6 +3275,7 @@ function kamNew(){
  app.innerHTML=`<label>Kompania</label><select id="km_k" onchange="document.getElementById('km_alt').style.display=this.value==='Tjetër'?'block':'none'"><option>TrecoNet</option><option>Tjetër</option></select>
  <input type="text" id="km_alt" placeholder="Shkruaj emrin e kompanisë" style="display:none;margin-top:6px">
  <label>Data</label><input type="date" id="km_d" value="${today()}">
+ <label>Paguar nga</label><select id="km_pg"><option value="Fadil">Fadil</option><option value="ADN VBT">ADN VBT</option></select>
  <label>Sasia (copë kamera)</label><input type="tel" inputmode="decimal" id="km_q" placeholder="0">
  <label>Shuma me TVSH (den)</label><input type="tel" inputmode="decimal" id="km_t" placeholder="0">
  <label>Shuma pa TVSH (den)</label><input type="tel" inputmode="decimal" id="km_p" placeholder="0">
@@ -3287,18 +3288,22 @@ function kamSave(){
  if(!canKam())return;
  const num=i=>parseFloat(String(document.getElementById(i).value).replace(',','.'))||0;
  let k=document.getElementById('km_k').value;if(k==='Tjetër'){k=document.getElementById('km_alt').value.trim();if(!k){alert('Shkruaj emrin e kompanisë');return}}
- const o={id:Date.now(),kompania:k,data:document.getElementById('km_d').value||today(),sasia:num('km_q'),meTvsh:num('km_t'),paTvsh:num('km_p'),fajllat:KM_F.slice(),user:curUser,userEmri:curFullName(),krijuar:new Date().toISOString()};
+ const o={id:Date.now(),kompania:k,data:document.getElementById('km_d').value||today(),pagoi:document.getElementById('km_pg').value,sasia:num('km_q'),meTvsh:num('km_t'),paTvsh:num('km_p'),fajllat:KM_F.slice(),user:curUser,userEmri:curFullName(),krijuar:new Date().toISOString()};
  if(!o.sasia&&!o.meTvsh&&!o.paTvsh&&!o.fajllat.length){alert('Plotëso sasinë, shumën ose shto faturën');return}
  const a=load(K22);a.unshift(o);save(K22,a);actLog('Shtoi faturë kamerash',k);alert('U ruajt');go('kamlist');
 }
-function kamList(){
+function kamList(f){
  if(!canKam()){go('home');return}
- title.textContent='Kamerat';
- const l=load(K22).slice().sort((a,b)=>String(b.data).localeCompare(String(a.data))||b.id-a.id);
+ title.textContent='Kamerat';f=f||'';
+ const all=load(K22).slice().sort((a,b)=>String(b.data).localeCompare(String(a.data))||b.id-a.id),l=f?all.filter(x=>x.pagoi===f):all;
+ const nn=v=>(Math.round(v*100)/100).toLocaleString('en-US'),by=p=>all.filter(x=>x.pagoi===p),sm=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
+ const tab=(k,n)=>`<button class="btn s" style="margin:0;${f===k?'background:#364fc7':'background:#868e96'}" onclick="go('kamlist','${k}')">${n}</button>`;
  const t=f=>l.reduce((s,x)=>s+(+x[f]||0),0),n=v=>(Math.round(v*100)/100).toLocaleString('en-US');
  app.innerHTML=`<button class="btn" style="margin-top:0" onclick="go('kamnew')">+ Shto faturë kamerash</button>
- <div class="card" style="background:#e7f5ff"><b>Gjithsej</b><div>Sasia: <b>${n(t('sasia'))}</b> copë</div><div>Me TVSH: <b>${n(t('meTvsh'))} den</b></div><div>Pa TVSH: <b>${n(t('paTvsh'))} den</b></div><div style="font-size:13px;color:#51606f">TVSH (ndryshimi): ${n(t('meTvsh')-t('paTvsh'))} den</div></div>`+
- (l.length?l.map(x=>`<div class="card"><b>${esc(x.kompania)}</b> <span style="font-size:13px;color:#51606f">${esc(x.data)} · ${esc(x.userEmri||x.user)}</span>
+ <div style="display:flex;gap:6px;margin:10px 0;flex-wrap:wrap">${tab('','Të gjitha ('+all.length+')')}${tab('Fadil','Paguar nga Fadili ('+by('Fadil').length+')')}${tab('ADN VBT','Paguar nga ADN VBT ('+by('ADN VBT').length+')')}</div>
+ <div class="card" style="background:#fff3bf"><b>Pagesat e bëra</b><div>Fadili: <b>${nn(sm(by('Fadil'),'meTvsh'))} den</b> me TVSH · ${nn(sm(by('Fadil'),'paTvsh'))} pa TVSH</div><div>ADN VBT: <b>${nn(sm(by('ADN VBT'),'meTvsh'))} den</b> me TVSH · ${nn(sm(by('ADN VBT'),'paTvsh'))} pa TVSH</div></div>
+ <div class="card" style="background:#e7f5ff"><b>Gjithsej${f?' · paguar nga '+(f==='Fadil'?'Fadili':'ADN VBT'):''}</b><div>Sasia: <b>${n(t('sasia'))}</b> copë</div><div>Me TVSH: <b>${n(t('meTvsh'))} den</b></div><div>Pa TVSH: <b>${n(t('paTvsh'))} den</b></div><div style="font-size:13px;color:#51606f">TVSH (ndryshimi): ${n(t('meTvsh')-t('paTvsh'))} den</div></div>`+
+ (l.length?l.map(x=>`<div class="card"><b>${esc(x.kompania)}</b> <span style="font-size:13px;color:#51606f">${esc(x.data)} · ${esc(x.userEmri||x.user)}</span>${x.pagoi?' <span class="pill">paguar nga '+(x.pagoi==='Fadil'?'Fadili':'ADN VBT')+'</span>':''}
  <div>Sasia: <b>${x.sasia}</b> · me TVSH: <b>${n(x.meTvsh)}</b> · pa TVSH: <b>${n(x.paTvsh)}</b> den</div>
  ${(x.fajllat||[]).map((f,i)=>`<button class="btn s" style="background:#495057" onclick="kamOpen(${x.id},${i})">${/^data:image/.test(f.data)?'🖼':'📄'} ${esc(f.emri)}</button>`).join('')}
  ${role==='admin'?`<button class="btn s r" onclick="kamDel(${x.id})">Fshi</button>`:''}</div>`).join(''):'<div class="empty">Nuk ka fatura kamerash.</div>');
