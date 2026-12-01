@@ -3124,7 +3124,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-01-f';
+const APP_VER='2026-12-01-g';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
@@ -3243,7 +3243,7 @@ const PGBTN=()=>`<button class="big" style="background:#2b8a3e" onclick="go('pag
 
 /* ---------- KAMERAT (vetëm Admini dhe përdoruesit me leje) ---------- */
 function canKam(){if(role==='admin')return true;const u=getUsers().find(x=>x.username===curUser);return !!(u&&u.kam)}
-let KM_F=[];
+let KM_F=[],KM_EID=0;
 function fileOpenData(d,name){
  if(/^data:image/.test(d)){fotoOpen(d);return}
  try{
@@ -3269,9 +3269,10 @@ function kmAdd(cam){
  };
  i.click();
 }
-function kamNew(){
+function kamNew(eid){
  if(!canKam()){go('home');return}
- title.textContent='Kamera · fatura e re';KM_F=[];
+ const E=eid?load(K22).find(z=>z.id===eid):null;KM_EID=E?E.id:0;
+ title.textContent=E?'Kamera · ndrysho faturën':'Kamera · fatura e re';KM_F=E?(E.fajllat||[]).slice():[];
  app.innerHTML=`<label>Kompania</label><select id="km_k" onchange="document.getElementById('km_alt').style.display=this.value==='Tjetër'?'block':'none'"><option>TrecoNet</option><option>Tjetër</option></select>
  <input type="text" id="km_alt" placeholder="Shkruaj emrin e kompanisë" style="display:none;margin-top:6px">
  <label>Data</label><input type="date" id="km_d" value="${today()}">
@@ -3283,6 +3284,8 @@ function kamNew(){
  <button type="button" class="btn s" style="background:#1971c2" onclick="kmAdd(false)">📄 Shto PDF ose foto nga telefoni</button>
  <button type="button" class="btn s" style="background:#7048e8" onclick="kmAdd(true)">📷 Fotografo faturën me kamerë</button>
  <button class="btn" onclick="kamSave()">Ruaj</button>`;
+ if(E){const sel=document.getElementById('km_k');if(E.kompania==='TrecoNet')sel.value='TrecoNet';else{sel.value='Tjetër';const a=document.getElementById('km_alt');a.style.display='block';a.value=E.kompania}
+  document.getElementById('km_d').value=E.data;document.getElementById('km_pg').value=E.pagoi||'Fadil';document.getElementById('km_q').value=E.sasia||'';document.getElementById('km_t').value=E.meTvsh||'';document.getElementById('km_p').value=E.paTvsh||'';kmFiles()}
 }
 function kamSave(){
  if(!canKam())return;
@@ -3290,7 +3293,10 @@ function kamSave(){
  let k=document.getElementById('km_k').value;if(k==='Tjetër'){k=document.getElementById('km_alt').value.trim();if(!k){alert('Shkruaj emrin e kompanisë');return}}
  const o={id:Date.now(),kompania:k,data:document.getElementById('km_d').value||today(),pagoi:document.getElementById('km_pg').value,sasia:num('km_q'),meTvsh:num('km_t'),paTvsh:num('km_p'),fajllat:KM_F.slice(),user:curUser,userEmri:curFullName(),krijuar:new Date().toISOString()};
  if(!o.sasia&&!o.meTvsh&&!o.paTvsh&&!o.fajllat.length){alert('Plotëso sasinë, shumën ose shto faturën');return}
- const a=load(K22);a.unshift(o);save(K22,a);actLog('Shtoi faturë kamerash',k);alert('U ruajt');go('kamlist');
+ const a=load(K22);
+ if(KM_EID){const i=a.findIndex(z=>z.id===KM_EID);if(i>=0){o.id=a[i].id;o.user=a[i].user;o.userEmri=a[i].userEmri;o.krijuar=a[i].krijuar;a[i]=o}else a.unshift(o);KM_EID=0;actLog('Ndryshoi faturë kamerash',k)}
+ else{a.unshift(o);actLog('Shtoi faturë kamerash',k)}
+ save(K22,a);alert('U ruajt');go('kamlist');
 }
 function kamList(f){
  if(!canKam()){go('home');return}
@@ -3306,7 +3312,7 @@ function kamList(f){
  (l.length?l.map(x=>`<div class="card"><b>${esc(x.kompania)}</b> <span style="font-size:13px;color:#51606f">${esc(x.data)} · ${esc(x.userEmri||x.user)}</span>${x.pagoi?' <span class="pill">paguar nga '+(x.pagoi==='Fadil'?'Fadili':'ADN VBT')+'</span>':''}
  <div>Sasia: <b>${x.sasia}</b> · me TVSH: <b>${n(x.meTvsh)}</b> · pa TVSH: <b>${n(x.paTvsh)}</b> den</div>
  ${(x.fajllat||[]).map((f,i)=>`<button class="btn s" style="background:#495057" onclick="kamOpen(${x.id},${i})">${/^data:image/.test(f.data)?'🖼':'📄'} ${esc(f.emri)}</button>`).join('')}
- ${role==='admin'?`<button class="btn s r" onclick="kamDel(${x.id})">Fshi</button>`:''}</div>`).join(''):'<div class="empty">Nuk ka fatura kamerash.</div>');
+ <button class="btn s" style="background:#e8590c" onclick="go('kamnew',${x.id})">Ndrysho</button> ${role==='admin'?`<button class="btn s r" onclick="kamDel(${x.id})">Fshi</button>`:''}</div>`).join(''):'<div class="empty">Nuk ka fatura kamerash.</div>');
 }
 function kamOpen(id,i){const x=load(K22).find(z=>z.id===id);if(x&&x.fajllat&&x.fajllat[i])fileOpenData(x.fajllat[i].data,x.fajllat[i].emri)}
 function kamDel(id){if(role!=='admin'||!confirm('Ta fshij?'))return;save(K22,load(K22).filter(x=>x.id!==id));kamList()}
