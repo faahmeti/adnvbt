@@ -2365,7 +2365,7 @@ function nzHome(){
  if(isMgr()){
   const od=nzOverdue(),op=live.filter(o=>o.statusi!=='kryer').length,dn=live.length-op;
   if(od.length)h+=`<div class="card" style="background:#ffe3e3;color:#c92a2a;font-weight:700">⚠ ${od.length} nalloge janë të hapura më shumë se ${NZ_DAYS} ditë</div>`;
-  h+=`<button class="big" style="background:#d9480f" onclick="go('nzmenu')">Nallogjet<small>${op} të pa kryera · ${dn} të kryera</small></button>`;
+  h+=`<button class="big" style="background:#d9480f" onclick="go('nzmenu')">URDHËRAT<small>${op} të pa kryera · ${dn} të kryera</small></button>`;
  }
  if(role!=='admin'){
   const mine=live.filter(o=>o.punetori===curUser&&o.statusi!=='kryer').length;
@@ -2402,13 +2402,13 @@ function nzCard(o){
 function nzList(f){
  if(!role){return}
  f=f==='done'?'done':'open';
- title.textContent='Nallogjet';
+ title.textContent='URDHËRAT';
  const all=nzLive(),op=all.filter(o=>o.statusi!=='kryer'),dn=all.filter(o=>o.statusi==='kryer');
  const l=(f==='open'?op:dn).slice().sort((a,b)=>String(b.krijuar).localeCompare(String(a.krijuar)));
  app.innerHTML=(isMgr()?`<button class="btn" style="margin-top:0" onclick="go('nznew')">+ Nalog i ri</button>`:'')+
  `<div style="display:flex;gap:6px;margin:10px 0"><button class="btn s" style="margin:0;${f==='open'?'background:#d9480f':''}" onclick="go('nzlist','open')">Të pa kryera (${op.length})</button><button class="btn s" style="margin:0;${f==='done'?'background:#198754':''}" onclick="go('nzlist','done')">Të kryera (${dn.length})</button></div>`+
  (l.length?l.map(nzCard).join(''):'<div class="empty">Nuk ka nalloge.</div>');
- if(mailUrl()&&Date.now()-NZ_LAST>3000)nzSync().then(ok=>{if(ok&&title.textContent==='Nallogjet')nzList(f)});
+ if(mailUrl()&&Date.now()-NZ_LAST>3000)nzSync().then(ok=>{if(ok&&title.textContent==='URDHËRAT')nzList(f)});
 }
 function nzMine(){
  title.textContent='Përgjigje ndaj nallogëve';
@@ -2846,7 +2846,7 @@ function dtCard(x,mode){
  ${lg}${b}</div>`;
 }
 function dtList(){
- title.textContent=dtMine()?'Puna ime e regjistruar':'Dërtimet';
+ title.textContent=dtMine()?'Puna ime e regjistruar':'NDËRTIMET';
  let l=load(K16);if(dtMine())l=l.filter(x=>x.user===curUser);
  l=l.slice().sort((a,b)=>(b.nr||0)-(a.nr||0)||b.id-a.id);
  app.innerHTML=(role==='admin'||dtMine()?'<button class="btn" style="margin-top:0" onclick="go(\'dtnew\')">+ Regjistro punën e bërë sot</button>':'')+
@@ -2896,7 +2896,7 @@ function dtFixSave(id){
 function dtDel(id){const r0=load(K16).find(x=>x.id===id);if(role!=='admin'||!confirm('Ta fshij këtë dërtim?'+(r0?delMsg((r0.materiale||[]).length):'')))return;if(r0)restoreStock(r0);save(K16,load(K16).filter(x=>x.id!==id));go(FS_PAGE[0]==='dtreview'?'dtreview':'dtlist',FS_PAGE[1])}
 /* skedarët e kompanive */
 function knList(){
- title.textContent='Nallogjet e kompanive';
+ title.textContent='URDHËRAT E KOMPANIVE';
  const l=load(K17).slice().sort((a,b)=>b.id-a.id);
  app.innerHTML=`<button class="btn" style="margin-top:0" onclick="knAdd()">📎 Shto skedar (nalog nga kompania)</button>`+
  (l.length?l.map(x=>`<div class="card"><b>${esc(x.kompania)}</b> <span class="pill">${esc(x.emri)}</span>
@@ -3168,7 +3168,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-02-e';
+const APP_VER='2026-12-02-f';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
@@ -3403,11 +3403,11 @@ const KAMBTN=`<button class="big" style="background:#364fc7" onclick="go('kamlis
   title.textContent='ADN VBT · '+(role==='adm'?'Administrata':'Sektori i dërtimit');
   if(role==='adm'){
    const nz=nzLive().filter(o=>o.statusi!=='kryer').length;
-   app.innerHTML=`<button class="big" style="background:#d9480f" onclick="go('nzmenu')">Nallogjet<small>${nz} të pa kryera</small></button>
-   <button class="big" style="background:#e8590c" onclick="go('knlist')">Nallogjet e kompanive<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button>
+   app.innerHTML=`<button class="big" style="background:#d9480f" onclick="go('nzmenu')">URDHËRAT<small>${nz} të pa kryera</small></button>
+   <button class="big" style="background:#e8590c" onclick="go('knlist')">URDHËRAT E KOMPANIVE<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button>
    <button class="big g" onclick="go('list')">Lista e klientëve<small>${load(K1).length} klientë</small></button>
    <button class="big" style="background:#5f3dc4" onclick="go('rhyrje','Neotell')">Shto ruter<small>Regjistro ruterin me numër serik (+ foto)</small></button>
-   <button class="big" style="background:#0c8599" onclick="go('dtlist')">Dërtimet<small>${load(K16).length} të regjistruara</small></button><button class="big o" onclick="go('orform')">Orari i punëtorëve<small>Regjistro sa kanë punuar</small></button>`+XIME()+FTBTN+PGBTN()+msgBtn()+
+   <button class="big" style="background:#0c8599" onclick="go('dtlist')">NDËRTIMET<small>${load(K16).length} të regjistruara</small></button><button class="big o" onclick="go('orform')">Orari i punëtorëve<small>Regjistro sa kanë punuar</small></button>`+XIME()+FTBTN+PGBTN()+msgBtn()+
    `<button class="btn s" style="background:#343a40" onclick="logout()">Dil (${esc(curUser)})</button>`;
   }else{
    const mine=nzLive().filter(o=>o.punetori===curUser&&o.statusi!=='kryer').length;
@@ -3428,8 +3428,8 @@ function secPeople(r){
   title.textContent='Sektori i dërtimit';
   const pend=load(K16).filter(x=>dtSt(x)==='pritje').length;
   const nzo=nzLive().filter(o=>o.statusi!=='kryer').length;
-  app.innerHTML=`<button class="big" style="background:#d9480f" onclick="go('nzmenu')">Nallogjet<small>${nzo} të pa kryera · jep nalog punëtorëve</small></button>
-  <button class="big" style="background:#e8590c" onclick="go('knlist')">Nallogjet e kompanive<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button>
+  app.innerHTML=`<button class="big" style="background:#d9480f" onclick="go('nzmenu')">URDHËRAT<small>${nzo} të pa kryera · jep nalog punëtorëve</small></button>
+  <button class="big" style="background:#e8590c" onclick="go('knlist')">URDHËRAT E KOMPANIVE<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button>
   <button class="big" style="background:#0c8599" onclick="go('dtreview')">Shiko punën e bërë<small>${pend} në pritje të verifikimit · prano ose refuzo</small></button>
   <button class="big" style="background:#2b8a3e" onclick="go('dtlist')">Të gjitha dërtimet<small>${load(K16).length} të regjistruara</small></button>
   <button class="big g" onclick="go('dtnew')">Regjistro punën e bërë sot<small>Nr. rendor automatik · përshkrim, materiale, foto</small></button>
@@ -3441,11 +3441,11 @@ function secPeople(r){
  function secAdm(){
   title.textContent='Administrata';
   const nz=nzLive().filter(o=>o.statusi!=='kryer').length;
-  app.innerHTML=`<button class="big" style="background:#d9480f" onclick="go('nzmenu')">Nallogjet<small>${nz} të pa kryera</small></button>
-  <button class="big" style="background:#e8590c" onclick="go('knlist')">Nallogjet e kompanive<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button>
+  app.innerHTML=`<button class="big" style="background:#d9480f" onclick="go('nzmenu')">URDHËRAT<small>${nz} të pa kryera</small></button>
+  <button class="big" style="background:#e8590c" onclick="go('knlist')">URDHËRAT E KOMPANIVE<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button>
   <button class="big g" onclick="go('list')">Lista e klientëve<small>${load(K1).length} klientë</small></button>
   <button class="big" style="background:#5f3dc4" onclick="go('rhyrje','Neotell')">Shto ruter<small>Regjistro ruterin me numër serik (+ foto)</small></button>
-  <button class="big" style="background:#0c8599" onclick="go('dtlist')">Dërtimet<small>${load(K16).length} të regjistruara</small></button>
+  <button class="big" style="background:#0c8599" onclick="go('dtlist')">NDËRTIMET<small>${load(K16).length} të regjistruara</small></button>
   <button class="big o" onclick="go('orform')">Orari i punëtorëve<small>Regjistro sa kanë punuar</small></button>`+FTBTN+msgBtn()+`
   <h3 style="margin:16px 0 6px">Përdoruesit e administratës</h3>`+secPeople('adm');
  }
@@ -3471,7 +3471,7 @@ function secPeople(r){
    let h=XIME()+FTBTN+(role==='admin'||role==='shef'?PGBTN():'')+(canKam()?KAMBTN:'')+msgBtn();
    if(role==='admin'||role==='shef')h=`<button class="big" style="background:#0c8599" onclick="go('dtreview')">Shiko punën e bërë nga sektori i dërtimit<small>${load(K16).filter(x=>dtSt(x)==='pritje').length} në pritje të verifikimit</small></button>`+h;
    if(role==='admin')h=`<button class="big" style="background:#2b8a3e" onclick="go('secdert')">Sektori i dërtimit<small>Shiko të gjitha: punët, punëtorët, verifikimi</small></button><button class="big" style="background:#862e9c" onclick="go('secadm')">Administrata<small>Shiko të gjitha fushat e administratorit</small></button>`+h;
-   if(role==='admin')h=`<button class="big" style="background:#e8590c" onclick="go('knlist')">Nallogjet e kompanive<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button>`+h;
+   if(role==='admin')h=`<button class="big" style="background:#e8590c" onclick="go('knlist')">URDHËRAT E KOMPANIVE<small>Skedarë nga kompanitë · dërgoji punëtorëve</small></button>`+h;
    app.insertAdjacentHTML('afterbegin',h);homeSort();
   }
   hide();
