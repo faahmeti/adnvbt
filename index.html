@@ -3168,7 +3168,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-02-k';
+const APP_VER='2026-12-02-l';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
@@ -3412,9 +3412,12 @@ function fkTog(k,on){if(on)FK_SEL.add(k);else FK_SEL.delete(k);const e=document.
 function fkGo(){if(!FK_SEL.size){alert('Zgjidh të paktën një punë');return}go('fkform','w:'+[...FK_SEL].join(','))}
 function fkNr(){const y=new Date().getFullYear();let m=0;load(K23).forEach(x=>{const r=String(x.nr||'').match(/^F-(\d{4})-(\d+)$/);if(r&&+r[1]===y)m=Math.max(m,+r[2])});return 'F-'+y+'-'+String(m+1).padStart(3,'0')}
 function fkLineHtml(l,i){
- return `<div class="card fkl"><input class="fk_d" placeholder="Përshkrimi (p.sh. Kabëll F12)" value="${esc(l.d||'')}" oninput="fkCalc()">
- <div style="display:flex;gap:6px;margin-top:6px"><input class="fk_q" type="number" step="any" inputmode="decimal" placeholder="Sasia" value="${l.q===''||l.q==null?'':l.q}" oninput="fkCalc()"><input class="fk_u" list="fk_units" placeholder="Njësia" value="${esc(l.u||'')}"><input class="fk_p" type="number" step="any" inputmode="decimal" placeholder="Çmimi pa TVSH" value="${l.p===''||l.p==null?'':l.p}" oninput="fkCalc()"></div>
- <div style="display:flex;gap:6px;margin-top:6px;align-items:center"><select class="fk_v" onchange="fkCalc()" style="flex:0 0 100px">${FK_V.map(v=>`<option value="${v}"${+l.v===v?' selected':''}>TVSH ${v}%</option>`).join('')}</select><span style="flex:1;text-align:right">Shuma: <b class="fk_t">0.00</b></span><button type="button" class="btn s r" style="margin:0" onclick="fkDelLine(${i})">✕</button></div></div>`;
+ const S='width:100%;box-sizing:border-box;min-width:0';
+ return `<div class="card fkl"><label style="margin:0 0 2px">Përshkrimi</label><input class="fk_d" style="${S}" placeholder="p.sh. Kabëll F12" value="${esc(l.d||'')}" oninput="fkCalc()">
+ <div style="display:flex;gap:8px;margin-top:8px"><div style="flex:1;min-width:0"><label style="margin:0 0 2px">Sasia</label><input class="fk_q" style="${S}" type="number" step="any" inputmode="decimal" value="${l.q===''||l.q==null?'':l.q}" oninput="fkCalc()"></div><div style="flex:1;min-width:0"><label style="margin:0 0 2px">Njësia</label><input class="fk_u" style="${S}" list="fk_units" value="${esc(l.u||'')}"></div></div>
+ <label style="margin:8px 0 2px">Çmimi për 1 njësi (pa TVSH)</label><input class="fk_p" style="${S};font-size:18px;font-weight:700;background:#fff9db" type="number" step="any" inputmode="decimal" placeholder="shkruaj çmimin" value="${l.p===''||l.p==null?'':l.p}" oninput="fkCalc()">
+ <label style="margin:8px 0 2px">TVSH</label><select class="fk_v" style="${S}" onchange="fkCalc()">${FK_V.map(v=>`<option value="${v}"${+l.v===v?' selected':''}>${v}%</option>`).join('')}</select>
+ <div style="display:flex;gap:8px;margin-top:10px;align-items:center"><div style="flex:1;min-width:0">Shuma me TVSH: <b class="fk_t" style="font-size:17px">0.00</b></div><button type="button" class="btn s r" style="margin:0;width:auto;flex:0 0 auto;padding:8px 16px" onclick="fkDelLine(${i})">✕ Hiq</button></div></div>`;
 }
 function fkSync(){FK_L=[...document.querySelectorAll('#fk_lines .fkl')].map(r=>({d:r.querySelector('.fk_d').value,q:r.querySelector('.fk_q').value,u:r.querySelector('.fk_u').value,p:r.querySelector('.fk_p').value,v:+r.querySelector('.fk_v').value}))}
 function fkDraw(){document.getElementById('fk_lines').innerHTML=FK_L.map(fkLineHtml).join('');fkCalc()}
