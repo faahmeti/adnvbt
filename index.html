@@ -3168,7 +3168,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-02-j';
+const APP_VER='2026-12-02-k';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
@@ -3452,6 +3452,8 @@ function fkForm(arg){
   });
  }
  if(!L.length)L=[{d:'',q:'',u:'copë',p:'',v:18}];
+ if(!E){const mem={};load(K23).slice().sort((a,b)=>a.id-b.id).forEach(x=>x.lines.forEach(l=>{if(l.p)mem[String(l.d).trim().toLowerCase()]=l}));
+  L.forEach(l=>{const m=mem[String(l.d).trim().toLowerCase()];if(m&&!l.p){l.p=m.p;l.v=m.v;if(m.u)l.u=m.u}})}
  FK_L=L;
  const last=load(K23).slice().sort((a,b)=>b.id-a.id)[0];
  title.textContent=E?'Ndrysho faturën '+E.nr:'Faturë e re';
