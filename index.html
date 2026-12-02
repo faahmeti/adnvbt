@@ -3168,7 +3168,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-02-l';
+const APP_VER='2026-12-02-m';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
@@ -3377,9 +3377,9 @@ const FK_V=[18,10,5,0];
 function fkN(v){return (Math.round((+v||0)*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function fkWorks(){
  const W=[];
- load(K12).forEach(x=>W.push({k:'i'+x.id,t:'Instalim '+(x.tip||''),komp:x.kompania||'',emri:x.emri||'',adr:x.adresa||'',data:x.data||'',nr:x.nalog?'nalog '+x.nalog:'',mat:x.materiale||[]}));
- load(K1).forEach(x=>W.push({k:'c'+x.id,t:'Klient',komp:'',emri:x.emri||'',adr:x.adresa||'',data:x.data||'',nr:'',mat:x.materiale||[]}));
- load(K3).forEach(x=>W.push({k:'l'+x.id,t:'Klient LTE',komp:'',emri:x.emri||'',adr:x.adresa||'',data:x.data||'',nr:'',mat:x.materiale||[]}));
+ load(K12).forEach(x=>W.push({k:'i'+x.id,t:'Instalim '+(x.tip||''),komp:x.kompania||'',emri:x.emri||'',adr:x.adresa||'',data:x.data||'',nr:x.nalog?'nalog '+x.nalog:'',mat:x.materiale||[],sald:+x.saldimet||0}));
+ load(K1).forEach(x=>W.push({k:'c'+x.id,t:'Klient',komp:'',emri:x.emri||'',adr:x.adresa||'',data:x.data||'',nr:'',mat:x.materiale||[],sald:+x.saldimet||0}));
+ load(K3).forEach(x=>W.push({k:'l'+x.id,t:'Klient LTE',komp:'',emri:x.emri||'',adr:x.adresa||'',data:x.data||'',nr:'',mat:x.materiale||[],sald:+x.saldimet||0}));
  load(K16).filter(x=>dtSt(x)==='pranuar').forEach(x=>W.push({k:'d'+x.id,t:'Ndërtim',komp:x.kompania||'',emri:x.rruga||'',adr:'',data:x.data||'',nr:'#'+x.nr,desc:x.pershkrimi||'',mat:x.materiale||[]}));
  return W;
 }
@@ -3453,6 +3453,7 @@ function fkForm(arg){
    L.push({d:w.t+' – '+w.emri+(w.adr?', '+w.adr:'')+(w.nr?' ('+w.nr+')':'')+(w.desc?': '+w.desc.slice(0,120):''),q:1,u:'copë',p:'',v:18});
    (w.mat||[]).forEach(m=>L.push({d:m.emri,q:m.q,u:'copë',p:'',v:18}));
   });
+  const sd=W.reduce((a,w)=>a+(w.sald||0),0);if(sd>0)L.push({d:'Saldime',q:sd,u:'copë',p:'',v:18});
  }
  if(!L.length)L=[{d:'',q:'',u:'copë',p:'',v:18}];
  if(!E){const mem={};load(K23).slice().sort((a,b)=>a.id-b.id).forEach(x=>x.lines.forEach(l=>{if(l.p)mem[String(l.d).trim().toLowerCase()]=l}));
