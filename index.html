@@ -3298,7 +3298,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-04-c';
+const APP_VER='2026-12-04-d';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
@@ -3513,6 +3513,7 @@ function fkWorks(){
  load(K1).forEach(x=>W.push({k:'c'+x.id,t:'Klient',komp:'',emri:x.emri||'',adr:x.adresa||'',data:x.data||'',nr:'',mat:x.materiale||[],sald:+x.saldimet||0}));
  load(K3).forEach(x=>W.push({k:'l'+x.id,t:'Klient LTE',komp:'',emri:x.emri||'',adr:x.adresa||'',data:x.data||'',nr:'',mat:x.materiale||[],sald:+x.saldimet||0}));
  load(K16).filter(x=>dtSt(x)==='pranuar').forEach(x=>W.push({k:'d'+x.id,t:'Ndërtim',komp:x.kompania||'',emri:x.rruga||'',adr:'',data:x.data||'',nr:'#'+x.nr,desc:x.pershkrimi||'',mat:x.materiale||[]}));
+ try{nzLive().filter(x=>x.statusi==='kryer'&&!x.autoSec).forEach(x=>W.push({k:'z'+x.id,t:x.lloji||'Urdhër',komp:x.kompania||'',emri:x.emri||'',adr:x.adresa||'',data:String(x.kryer||x.krijuar||'').slice(0,10),nr:'urdhër #'+x.nr,desc:[x.pershkrimi,x.koment].filter(Boolean).join(' · '),mat:x.materialeKryer||[]}))}catch(e){}
  return W;
 }
 function fkBilled(){const m={};load(K23).forEach(f=>(f.puna||[]).forEach(k=>{m[k]=f.nr}));return m}
