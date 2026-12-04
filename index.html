@@ -1756,6 +1756,9 @@ function delDef(id){
 
 /* ---------- FADIL AHMETI ---------- */
 function moneyMap(){try{return JSON.parse(localStorage.getItem(K5)||'{}')}catch(e){return{}}}
+function fdUrd(){
+ try{return nzLive().filter(o=>o.statusi==='kryer'&&!o.autoSec&&/fadil/i.test([o.punetoriEmri,o.kryerEmri,o.punetori,o.kryerNga].join(' ')))}catch(e){return[]}
+}
 function fadil(){
  title.textContent='Fadil Ahmeti';
  const m=moneyMap(),items=[];
@@ -1763,6 +1766,7 @@ function fadil(){
  load(K3).forEach(x=>items.push({key:'l'+x.id,tip:'LTE',emri:x.emri,desc:(x.adresa||'')+matText(x)}));
  load(K4).forEach(x=>items.push({key:'d'+x.id,tip:'Defekt '+x.lloji,emri:x.emri,desc:(x.adresa||'')+(x.pershkrimi?' · '+x.pershkrimi:'')}));
  load(K12).forEach(x=>items.push({key:'i'+x.id,tip:'Instalim '+x.tip+(x.kompania?' · '+x.kompania:''),emri:x.emri,desc:(x.adresa||'')+(x.nalog?' · Nalog '+x.nalog:'')+matText(x)}));
+ fdUrd().forEach(o=>items.push({key:'z'+o.id,tip:o.lloji+' · urdhër #'+o.nr+(o.kompania?' · '+o.kompania:''),emri:o.emri,desc:(o.adresa||'')+[o.pershkrimi,o.koment].filter(Boolean).map(t=>' · '+t).join('')+((o.materialeKryer||[]).length?' · '+o.materialeKryer.map(m=>m.emri+' '+m.q).join(', '):'')}));
  load(K2).forEach(x=>items.push({key:'n'+x.id,tip:'Rrjeti kryesor',emri:x.fshati,desc:'Kutia: '+(x.kutia||'-')+' · Fija: '+(x.fija||'-')+(x.shenime?' · '+x.shenime:'')}));
  const total=items.reduce((s,i)=>s+(parseFloat(m[i.key])||0),0);
  app.innerHTML=`<div class="card" style="background:#0c8599;color:#fff"><div style="color:#fff;opacity:.9">Totali i mbledhur</div><b style="font-size:28px" id="tot">${Math.round(total*100)/100}</b></div>`+
@@ -1776,7 +1780,7 @@ function setMoney(k,v){
  if(v.trim()==='')delete m[k];else m[k]=v.replace(',','.');
  localStorage.setItem(K5,JSON.stringify(m));
  const ids=new Set();
- load(K1).forEach(x=>ids.add('k'+x.id));load(K3).forEach(x=>ids.add('l'+x.id));load(K4).forEach(x=>ids.add('d'+x.id));load(K12).forEach(x=>ids.add('i'+x.id));load(K2).forEach(x=>ids.add('n'+x.id));
+ load(K1).forEach(x=>ids.add('k'+x.id));load(K3).forEach(x=>ids.add('l'+x.id));load(K4).forEach(x=>ids.add('d'+x.id));load(K12).forEach(x=>ids.add('i'+x.id));load(K2).forEach(x=>ids.add('n'+x.id));fdUrd().forEach(o=>ids.add('z'+o.id));
  let t=0;ids.forEach(i=>t+=parseFloat(m[i])||0);
  document.getElementById('tot').textContent=Math.round(t*100)/100;
 }
@@ -3294,7 +3298,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-04-b';
+const APP_VER='2026-12-04-c';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
