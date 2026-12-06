@@ -3480,7 +3480,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-06-e';
+const APP_VER='2026-12-06-f';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
@@ -4183,7 +4183,7 @@ function secPeople(r){
   <button class="big g" onclick="go('list')">Lista e klientëve<small>${load(K1).length} klientë</small></button>
   <button class="big" style="background:#5f3dc4" onclick="go('rhyrje','Neotell')">Shto ruter<small>Regjistro ruterin me numër serik (+ foto)</small></button>
   <button class="big" style="background:#0c8599" onclick="go('dtlist')">NDËRTIMET<small>${load(K16).length} të regjistruara</small></button>
-  <button class="big o" onclick="go('orform')">Orari i punëtorëve<small>Regjistro sa kanë punuar</small></button>`+FTBTN+FKBTN+KTHBTN+msgBtn()+`
+  <button class="big" style="background:#6741d9" onclick="go('ntlist')">Kontratat<small>Të nënshkruarat · fshi nënshkrimin · ndrysho</small></button>`+FTBTN+FKBTN+KTHBTN+PGBTN()+msgBtn()+`
   <h3 style="margin:16px 0 6px">Përdoruesit e administratës</h3>`+secPeople('adm');
  }
  function hide(){
