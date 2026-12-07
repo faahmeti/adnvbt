@@ -1069,10 +1069,7 @@ function home(){
  app.innerHTML=lowBanner()+`
  <button class="big" onclick="go('new')">+ Klient i ri<small>Regjistro punën te klienti</small></button>
  <button class="big g" onclick="go('list')">Lista e klientëve<small>${load(K1).length} klientë të ruajtur</small></button>
- <button class="big o" onclick="go('net')">Instalimi i rrjetit kryesor<small>Fshati, kutija, fijet, spliteri</small></button>
  <button class="big" style="background:#2b8a3e" onclick="go('fbmenu')">Rrjeti kryesor · fshatrat<small>Kolibare · Drogomishte · Llapkidol</small></button>
- <button class="big" style="background:#6c7a89" onclick="go('netlist')">Lista e rrjetit kryesor<small>${load(K2).length} instalime të ruajtura</small></button>
- <button class="big" style="background:#e67700" onclick="go('netpick')">Ndryshimet e instalimit të rrjetit kryesor<small>Zgjidh një instalim për ta ndryshuar ose fshirë</small></button>
  <button class="big" style="background:#5f3dc4" onclick="go('mag')">Magazina<small>Hyrje, dalje dhe stoku</small></button>
  <button class="big" style="background:#f08c00" onclick="go('saldchart')">Grafiku i saldimeve<small>Sa saldime janë bërë çdo ditë dhe çdo muaj</small></button>
  ${isMgr()?`<button class="big" style="background:#c2255c" onclick="go('kpune')">Shiko punët e bëra për kompaninë<small>Telekom · A1 · Neotell · të ndara sipas zgjedhjes</small></button>`:''}
@@ -4192,6 +4189,9 @@ function fbMenu(){
  title.textContent='Rrjeti kryesor · fshatrat';
  const bx=load(K26);
  app.innerHTML=`<button class="big" style="background:#2b8a3e" onclick="go('fbreg')">+ Regjistro klientin në kuti<small>Zgjidh fshatin, kutinë dhe klientin</small></button>
+ <button class="big o" onclick="go('net')">Instalimi i rrjetit kryesor<small>Fshati, kutija, fijet, spliteri</small></button>
+ <button class="big" style="background:#6c7a89" onclick="go('netlist')">Lista e rrjetit kryesor<small>${load(K2).length} instalime të ruajtura</small></button>
+ <button class="big" style="background:#e67700" onclick="go('netpick')">Ndryshimet e instalimit të rrjetit kryesor<small>Zgjidh një instalim për ta ndryshuar ose fshirë</small></button>
  <div style="height:6px"></div>`+fbVillages().map(v=>{const l=bx.filter(b=>b.fshati===v);
   return `<button class="big o" onclick="go('fbvil','${esc(v).replace(/'/g,"&#39;")}')">${esc(v)}<small>${l.length} kuti · ${l.reduce((s,b)=>s+fbCnt(b),0)} klientë</small></button>`}).join('')+
  `<button class="btn s" onclick="fbNewVil()">+ Fshat tjetër</button>`;
