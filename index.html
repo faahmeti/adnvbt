@@ -4333,10 +4333,10 @@ function fbKml(v){
  const x=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
  let pm='';
  load(K26).filter(b=>b.fshati===v).forEach(b=>{
-  if(b.lat)pm+=`<Placemark><name>Kutia ${x(b.kutia)}</name><description>Fija: ${x(b.fija)} | Spliter: ${x(b.spliterNr)} (1:${x(b.spliter)}) | Klientë: ${(b.klientet||[]).map(c=>x(c.emri)).join(', ')}</description><Point><coordinates>${b.lng},${b.lat},0</coordinates></Point></Placemark>`;
-  (b.klientet||[]).forEach(c=>{if(c.lat)pm+=`<Placemark><name>${x(c.emri)}</name><description>Kutia ${x(b.kutia)}${c.tel?' | '+x(c.tel):''}</description><Point><coordinates>${c.lng},${c.lat},0</coordinates></Point></Placemark>`});
+  pm+=`<Placemark><name>Kutia ${x(b.kutia)}</name><description>Fija: ${x(b.fija)} | Spliter: ${x(b.spliterNr)} (1:${x(b.spliter)}) | Klientë: ${(b.klientet||[]).map(c=>x(c.emri)).join(', ')}${b.link?' | '+x(b.link):''}</description>${b.lat?`<Point><coordinates>${b.lng},${b.lat},0</coordinates></Point>`:''}</Placemark>`;
+  (b.klientet||[]).forEach(c=>{pm+=`<Placemark><name>${x(c.emri)}</name><description>Kutia ${x(b.kutia)}${c.tel?' | '+x(c.tel):''}${c.link?' | '+x(c.link):''}</description>${c.lat?`<Point><coordinates>${c.lng},${c.lat},0</coordinates></Point>`:''}</Placemark>`});
  });
- if(!pm){alert('Nuk ka vendndodhje me koordinata për këtë fshat.');return}
+ if(!pm){alert('Nuk ka kuti në këtë fshat.');return}
  const k=`<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${x(v)}</name>${pm}</Document></kml>`;
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([k],{type:'application/vnd.google-earth.kml+xml'}));
  a.download='Harta-'+v.replace(/\s+/g,'-')+'.kml';document.body.appendChild(a);a.click();a.remove();
