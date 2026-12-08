@@ -2483,7 +2483,7 @@ function nzKtBadge(o){
 function msgText(o){
  const sg='Me respekt,\nFadil Ahmeti';
  if(o.lloji==='Defekt')return 'I nderuar klient,\n\nJu informojmë se është regjistruar defekti i raportuar dhe është hapur urdhri për ndërhyrje teknike në shërbimin tuaj të internetit.\n\nEkipi teknik do të ndërmarrë veprimet e nevojshme për eliminimin e defektit.\n\nJu falënderojmë për mirëkuptimin.\n\nJu falënderojmë për bashkëpunimin dhe besimin tuaj.\n\n'+sg;
- return 'I nderuar z. '+(o.emri||'')+',\n\nJu informojmë se është regjistruar kërkesa juaj dhe është hapur urdhri i punës për realizimin e lidhjes me shërbimin e internetit.\n\n'+sg+'\nDepartamenti i Shitjes';
+ return 'I nderuar z. '+(o.emri||'')+',\n\nJu informojmë se është regjistruar kërkesa juaj dhe është hapur urdhri i punës për realizimin e lidhjes me shërbimin e internetit.\n\n'+sg+'\nDepartamenti i Shitjes-Neotel\nAdn-Vbt Kërçovë';
 }
 function msgNum(t,pre){
  t=String(t||'').trim();let d=t.replace(/[^\d+]/g,'');pre=String(pre||'+383').replace(/[^\d+]/g,'');
@@ -2502,22 +2502,23 @@ function msgOffer(o){
  m=document.createElement('div');m.id='msgmodal';
  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:flex;align-items:flex-end';
  let pre='+383';try{pre=localStorage.getItem('adn_prefix')||pre}catch(e){}
+ if(pre.replace(/\D/g,'').length>4)pre='+383';
  const ab='display:block;text-align:center;text-decoration:none;color:#fff;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:700;margin-top:8px;width:100%;box-sizing:border-box';
  m.innerHTML=`<div style="background:#fff;width:100%;border-radius:16px 16px 0 0;padding:14px;box-sizing:border-box;max-height:92vh;overflow:auto">
  <div style="font-weight:700;font-size:17px">Dërgo mesazhin klientit</div>
  <label>Nr. i klientit</label><input type="tel" id="mg_tel" value="${esc(o.tel||'')}" inputmode="tel">
  <label>Prefiksi i shtetit</label><input type="text" id="mg_pre" value="${esc(pre)}">
  <label>Mesazhi</label><textarea id="mg_txt" rows="9">${esc(msgText(o))}</textarea>
- <button style="${ab};background:#1971c2" onclick="msgSend('sms')">✉ SMS</button>
- <button style="${ab};background:#25d366" onclick="msgSend('wa')">WhatsApp</button>
- <button style="${ab};background:#7360f2" onclick="msgSend('vb')">Viber</button>
- <button style="${ab};background:#868e96" onclick="msgSend('cp')">Kopjo tekstin</button>
+ <button style="${ab};background:#1971c2" onclick="clMsgSend('sms')">✉ SMS</button>
+ <button style="${ab};background:#25d366" onclick="clMsgSend('wa')">WhatsApp</button>
+ <button style="${ab};background:#7360f2" onclick="clMsgSend('vb')">Viber</button>
+ <button style="${ab};background:#868e96" onclick="clMsgSend('cp')">Kopjo tekstin</button>
  <button style="${ab};background:#343a40" onclick="document.getElementById('msgmodal').remove()">Mbyll</button></div>`;
  document.body.appendChild(m);
 }
-function msgSend(k){
+function clMsgSend(k){
  const tel=document.getElementById('mg_tel').value,pre=document.getElementById('mg_pre').value,txt=document.getElementById('mg_txt').value;
- try{localStorage.setItem('adn_prefix',pre)}catch(e){}
+ try{if(pre.replace(/\D/g,'').length<=4)localStorage.setItem('adn_prefix',pre)}catch(e){}
  const n=msgNum(tel,pre),e=encodeURIComponent(txt);
  if(k==='cp'){(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Teksti u kopjua')).catch(()=>{const t=document.getElementById('mg_txt');t.select();document.execCommand('copy');toast('Teksti u kopjua')});return}
  if(!n&&k!=='vb'){alert('Shkruaj numrin e klientit');return}
@@ -3559,7 +3560,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-08-c';
+const APP_VER='2026-12-08-f';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
