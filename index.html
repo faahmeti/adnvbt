@@ -3011,7 +3011,7 @@ async function nzEditSave(id){
  o.emri=g('e_emri');o.adresa=g('e_adresa');o.pershkrimi=g('e_desc');
  {const fi=document.getElementById('e_kf');if(fi&&fi.files[0]){const kf=await knStore(fi.files[0],o.kompania,o.emri);if(!kf)return;o.kompFile=kf}}
  if(o.statusi!=='kryer'){const rr=nzRouterRead();if(rr){const x=rtReserved(rr.sr,rr.c,o.id);if(x){alert('Ky ruter ('+rr.sr+') është tashmë i caktuar te urdhri #'+x.nr+' ('+x.emri+'). Zgjidh një ruter tjetër.');return}}o.ruter=rr}
- ntSaveRec(o);nzUpsert(o);actLog('Ndryshoi nalog','#'+o.nr+' '+o.emri);nzSync();alert('U ruajt');go('nzview',id);
+ await ntSaveRec(o);nzUpsert(o);actLog('Ndryshoi nalog','#'+o.nr+' '+o.emri);nzSync();alert('U ruajt');go('nzview',id);
 }
 function nzNew(){
  if(!isMgr()){go('home');return}
@@ -3099,7 +3099,7 @@ async function nzSave(){
  Object.assign(o,nzDefExtra(),nzRrExtra());
  let o2=null;
  if(sp){o.grup=o.id;o.pjesa='1/2';o2=Object.assign({},o,{id:o.id+1,nr:o.nr+1,punetori:pun2,punetoriEmri:nzName(pun2),pid:(workerOfUser(pun2)||{}).id||0,punetoriEmail:emailOfUser(pun2),pershkrimi:g('z_desc2'),pjesa:'2/2',materiale:matNames(matRead(2)),ruter:null,tv:null})}
- ntSaveRec(o);nzUpsert(o);if(o2)nzUpsert(o2);actLog('Shtoi nalog','#'+o.nr+' '+emri+' → '+o.punetoriEmri+(o2?' + #'+o2.nr+' → '+o2.punetoriEmri:''));
+ await ntSaveRec(o);nzUpsert(o);if(o2)nzUpsert(o2);actLog('Shtoi nalog','#'+o.nr+' '+emri+' → '+o.punetoriEmri+(o2?' + #'+o2.nr+' → '+o2.punetoriEmri:''));
  alert('U ruajt! Nr. i nalogut: '+o.nr+(o2?' dhe '+o2.nr:''));pdfOffer('z',o);if(!(o.defTip&&o.defTip!=='Klient')&&!waAuto(o))msgOffer(o);nzSync().then(ok=>{if(!ok&&mailUrl())setTimeout(()=>alert('Urdhri u ruajt në këtë telefon, por ende nuk u dërgua te punëtori (nuk ka internet ose serveri nuk u përgjigj). Hape listën e urdhrave kur të kesh internet.'),600)});go('nzlist','open');
 }
 function nzView(id){
@@ -3716,7 +3716,7 @@ let NZ_KT=null,NT=null;
 function ntLoadPdfJs(){return new Promise((res,rej)=>{if(window.pdfjsLib)return res(window.pdfjsLib);const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=()=>{try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(e){}res(window.pdfjsLib)};s.onerror=()=>rej(new Error('pdfjs'));document.head.appendChild(s)})}
 async function ntPdfPages(file,W,Q){
  const lib=await ntLoadPdfJs(),doc=await lib.getDocument({data:await file.arrayBuffer()}).promise,out=[],n=Math.min(doc.numPages,6);
- for(let i=1;i<=n;i++){const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:(W||1100)/v0.width}),c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;out.push(c.toDataURL('image/jpeg',Q||.6));try{const tc=await pg.getTextContent();tc.items.forEach(it=>{if(/ADN\s*VBT/i.test(it.str||'')&&it.transform)out.adn={p:i-1,rx:it.transform[4]/v0.width,ry:1-it.transform[5]/v0.height}})}catch(e){}}
+ for(let i=1;i<=n;i++){const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:(W||1100)/v0.width}),c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;out.push(c.toDataURL('image/jpeg',Q||.6));try{const tc=await pg.getTextContent();tc.items.forEach(it=>{const t=it.str||'',pr=/njomza|ballazhi/i.test(t)?2:/ADN\s*VBT/i.test(t)?1:0;if(pr&&it.transform&&(!out.adn||pr>=out.adn.pr))out.adn={p:i-1,pr,rx:it.transform[4]/v0.width,ry:1-it.transform[5]/v0.height}})}catch(e){}}
  return out;
 }
 function ntPick(){
@@ -3745,11 +3745,13 @@ function ntKtSection(o){
  const rec=o&&o.kontrId?load(K19).find(x=>x.id===o.kontrId):null;
  return `<label style="margin-top:16px">Kontrata për nënshkrim (opsional)</label>${rec?'<div style="font-size:13px">Aktuale: '+esc(rec.emri)+(rec.signed?' (e nënshkruar)':'')+'</div>':''}<div id="z_kt" style="margin:4px 0">${rec?'':'<span style="color:#7a8794">Nuk ka kontratë.</span>'}</div><button type="button" class="btn s" style="background:#e8590c" onclick="ntPick()">📎 ${rec?'Ndrysho':'Shto'} kontratën (foto ose PDF)</button>`;
 }
-function ntSaveRec(o){
+async function ntSaveRec(o){
  if(!NZ_KT)return;
+ let done=0;
+ try{const A=NZ_KT.adn;if(A&&A.p<NZ_KT.pages.length){const d=await ntStampPage(NZ_KT.pages[A.p],A.rx,A.ry,mySig());if(d){NZ_KT.pages=NZ_KT.pages.slice();NZ_KT.pages[A.p]=d;done=1}}}catch(e){}
  const a=load(K19);let r=o.kontrId&&a.find(x=>x.id===o.kontrId);
- if(r){r.emri=NZ_KT.emri;r.pages=NZ_KT.pages;r.adn=NZ_KT.adn;r.signed=0;delete r.nga;delete r.data}
- else{r={id:Date.now()+1,emri:NZ_KT.emri,pages:NZ_KT.pages,adn:NZ_KT.adn,signed:0,nalog:o.id};a.unshift(r);o.kontrId=r.id}
+ if(r){r.emri=NZ_KT.emri;r.pages=NZ_KT.pages;r.adn=NZ_KT.adn;r.adnDone=done;r.signed=0;delete r.nga;delete r.data}
+ else{r={id:Date.now()+1,emri:NZ_KT.emri,pages:NZ_KT.pages,adn:NZ_KT.adn,adnDone:done,signed:0,nalog:o.id};a.unshift(r);o.kontrId=r.id}
  save(K19,a);
 }
 
@@ -3802,9 +3804,18 @@ function ntView(id){
  r.pages.map(p=>`<img src="${p}" style="width:100%;display:block;margin:8px 0;border:1px solid #c5ced8" onclick="fotoOpen(this.src,this)">`).join('');
 }
 function ntLoadImg(src){return new Promise(res=>{if(!src)return res(null);const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src})}
-async function ntAdnPlace(i,rx,ry){
- const F=firmaGet();if(!F.sig&&!F.vula)return false;
- const [pg,sg,vl]=await Promise.all([ntLoadImg(NT.pages[i]),ntLoadImg(F.sig),ntLoadImg(F.vula)]);if(!pg)return false;
+function ntUserSig(u){const x=getUsers().find(z=>z.username===u);return x&&x.sig||''}
+async function ntStampPage(src,rx,ry,personSig){
+ const F=firmaGet();if(!F.sig&&!F.vula&&!personSig)return null;
+ const [pg,sg,vl]=await Promise.all([ntLoadImg(src),ntLoadImg(personSig||F.sig),ntLoadImg(F.vula)]);if(!pg)return null;
+ const c=document.createElement('canvas');c.width=pg.naturalWidth;c.height=pg.naturalHeight;const g=c.getContext('2d');g.drawImage(pg,0,0);g.globalCompositeOperation='multiply';
+ const put=(im,wf,dx,dy)=>{if(!im)return;const w=c.width*wf,h=w*im.naturalHeight/im.naturalWidth;let x=rx*c.width+dx*c.width-w/2,y=ry*c.height+dy*c.height-h/2;x=Math.max(0,Math.min(c.width-w,x));y=Math.max(0,Math.min(c.height-h,y));g.drawImage(im,x,y,w,h)};
+ put(vl,0.2,0.1,0.09);put(sg,0.26,0.1,0.055);
+ return c.toDataURL('image/jpeg',.7);
+}
+async function ntAdnPlace(i,rx,ry,psig){
+ const F=firmaGet();if(!F.sig&&!F.vula&&!psig)return false;
+ const [pg,sg,vl]=await Promise.all([ntLoadImg(NT.pages[i]),ntLoadImg(psig||F.sig),ntLoadImg(F.vula)]);if(!pg)return false;
  const c=document.createElement('canvas');c.width=pg.naturalWidth;c.height=pg.naturalHeight;const g=c.getContext('2d');g.drawImage(pg,0,0);
  g.globalCompositeOperation='multiply';
  const put=(im,wf,dx,dy)=>{if(!im)return;const w=c.width*wf,h=w*im.naturalHeight/im.naturalWidth;let x=rx*c.width+dx*c.width-w/2,y=ry*c.height+dy*c.height-h/2;x=Math.max(0,Math.min(c.width-w,x));y=Math.max(0,Math.min(c.height-h,y));g.drawImage(im,x,y,w,h)};
@@ -3824,7 +3835,7 @@ async function ntSign(id){
  <button class="btn s" style="background:#e8590c" onclick="ntUndo()">↩ Fshi nënshkrimin e fundit</button>
  <button class="btn s" onclick="ntSign(${id})">Rifillo</button>`;
  document.getElementById('nt_pg').innerHTML=NT.pages.map((p,i)=>`<img id="nt_i${i}" src="${p}" style="width:100%;display:block;margin:8px 0;border:1px solid #c5ced8" onclick="ntTap(${i},event)">`).join('');
- if(!r.signed&&r.adn&&r.adn.p<NT.pages.length)await ntAdnPlace(r.adn.p,r.adn.rx,r.adn.ry);
+ if(!r.signed&&!r.adnDone&&r.adn&&r.adn.p<NT.pages.length)await ntAdnPlace(r.adn.p,r.adn.rx,r.adn.ry,ntUserSig(nzo.krijuarNga));
 }
 function NT_ORIG(i){return NT.pages[i]}
 function ntUndo(){
@@ -3931,7 +3942,7 @@ function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-10-f';
+const APP_VER='2026-12-10-g';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
