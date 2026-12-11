@@ -3829,22 +3829,21 @@ function porList(){
 function porLRead(){POR_L=POR_L.map((l,i)=>document.getElementById('pl_t'+i)?{t:porV('pl_t'+i),shifra:porV('pl_s'+i),emri:porV('pl_e'+i).trim(),lloji:porV('pl_l'+i)||'Optik',sasia:porV('pl_q'+i)}:l)}
 function porLines(){
  const k=porComp(porV('po_k')||'Neotell'),st=load(K6).filter(i=>!i.kompania||i.kompania===k).slice().sort((x,y)=>x.emri.localeCompare(y.emri));
- document.getElementById('po_l').innerHTML=POR_L.map((l,i)=>`<div class="card"><select id="pl_t${i}" onchange="porLRead();porLines()"><option value="m" ${l.t==='m'?'selected':''}>Mall i regjistruar në magazinë</option><option value="n" ${l.t==='n'?'selected':''}>Mall i ri (nuk është regjistruar)</option><option value="r" ${l.t==='r'?'selected':''}>Ruter</option></select>
- ${l.t==='m'?`<select id="pl_s${i}"><option value="">Zgjidh mallin...</option>${st.map(s=>`<option value="${esc(s.shifra)}" ${l.shifra===s.shifra?'selected':''}>${esc(s.emri)} (${esc(s.shifra)})</option>`).join('')}</select>`:''}
- ${l.t==='n'?`<input type="text" id="pl_e${i}" placeholder="Emri i mallit" value="${esc(l.emri)}">`:''}
+ document.getElementById('po_l').innerHTML=POR_L.map((l,i)=>`<div class="card"><select id="pl_t${i}" onchange="porLRead();porLines()"><option value="n" ${l.t!=='r'?'selected':''}>Mall (e shkruaj vetë)</option><option value="r" ${l.t==='r'?'selected':''}>Ruter</option></select>
+  ${l.t!=='r'?`<input type="text" id="pl_e${i}" placeholder="Emri i mallit (në çfarëdo gjuhe)" value="${esc(l.emri)}">`:''}
  ${l.t==='r'?`<select id="pl_l${i}"><option ${l.lloji==='Optik'?'selected':''}>Optik</option><option ${l.lloji==='LTE'?'selected':''}>LTE</option><option ${l.lloji==='ADSL'?'selected':''}>ADSL</option><option ${l.lloji==='TV box'?'selected':''}>TV box</option></select>`:''}
  <input type="tel" inputmode="numeric" id="pl_q${i}" placeholder="Sasia" value="${esc(l.sasia)}">
  <button class="btn s r" onclick="porLRead();POR_L.splice(${i},1);porLines()">Hiq rreshtin</button></div>`).join('');
 }
 function porForm(id){
  const x=id?load(KPO).find(z=>z.id===id):null;POR_ID=x?x.id:0;
- POR_L=x?x.rreshta.map(l=>Object.assign({},l)):[{t:'m',shifra:'',emri:'',lloji:'Optik',sasia:''}];
+ POR_L=x?x.rreshta.map(l=>Object.assign({},l,{t:l.t==='r'?'r':'n'})):[{t:'n',shifra:'',emri:'',lloji:'Optik',sasia:''}];
  title.textContent=x?'Ndrysho porosinë #'+x.nr:'Porosi e re';
  app.innerHTML=`<label>Kompania nga e cila porositet</label><select id="po_k" onchange="porLRead();porLines();document.getElementById('po_alt').style.display=this.value==='Tjetër'?'block':'none'">${DT_KOMP.map(k=>`<option ${x&&x.komp===k?'selected':''}>${k}</option>`).join('')}</select>
  <input type="text" id="po_alt" placeholder="Shkruaj emrin e kompanisë" value="${esc(x&&x.kompAlt||'')}" style="display:${x&&x.komp==='Tjetër'?'block':'none'};margin-top:6px">
  <label>Data</label><input type="date" id="po_d" value="${esc(x?x.data:today())}">
  <label>Çfarë porositet</label><div id="po_l"></div>
- <button class="btn s" style="background:#1971c2" onclick="porLRead();POR_L.push({t:'m',shifra:'',emri:'',lloji:'Optik',sasia:''});porLines()">+ Shto rresht</button>
+ <button class="btn s" style="background:#1971c2" onclick="porLRead();POR_L.push({t:'n',shifra:'',emri:'',lloji:'Optik',sasia:''});porLines()">+ Shto rresht</button>
  <label>Shënim (opsional)</label><input type="text" id="po_n" value="${esc(x&&x.shenim||'')}">
  <button class="btn" onclick="porSave()">Ruaj porosinë</button>`;
  porLines();
@@ -3857,15 +3856,14 @@ function porSave(){
  for(const l of POR_L){
   const q=parseFloat(l.sasia);
   if(!(q>0)){alert('Shkruaj sasinë në çdo rresht');return}
-  if(l.t==='m'){const it=load(K6).find(i=>i.shifra===l.shifra);if(!it){alert('Zgjidh mallin në çdo rresht');return}rr.push({t:'m',shifra:it.shifra,emri:it.emri,sasia:q})}
-  else if(l.t==='n'){if(!l.emri){alert('Shkruaj emrin e mallit të ri');return}rr.push({t:'n',emri:l.emri,sasia:q})}
+  if(l.t==='n'){if(!l.emri){alert('Shkruaj emrin e mallit të ri');return}rr.push({t:'n',emri:l.emri,sasia:q})}
   else rr.push({t:'r',lloji:l.lloji,sasia:q});
  }
  if(!rr.length){alert('Shto të paktën një rresht');return}
  const a=load(KPO);let x=POR_ID&&a.find(z=>z.id===POR_ID);
  if(x){Object.assign(x,{komp,kompAlt:alt,data:porV('po_d'),shenim:porV('po_n').trim(),rreshta:rr})}
  else{x={id:Date.now(),nr:a.reduce((n,z)=>Math.max(n,z.nr||0),0)+1,komp,kompAlt:alt,data:porV('po_d'),shenim:porV('po_n').trim(),rreshta:rr,status:'porositur',krijuar:curUser||''};a.push(x)}
- save(KPO,a);actLog('Porosi te kompania','#'+x.nr+' '+porKomp(x));go('porview',x.id);
+ save(KPO,a);actLog('Porosi te kompania','#'+x.nr+' '+porKomp(x));go('porview',x.id);porAuto(x.id);
 }
 function porView(id){
  const x=load(KPO).find(z=>z.id===id);if(!x){go('porlist');return}
@@ -3885,7 +3883,7 @@ function porMb(id){
  app.innerHTML=`<div class="card" style="background:#e7f5ff">Shkruaj çfarë mbërriti. Mallrat hyjnë vetë në magazinë. Mallrat e reja regjistrohen me shifër automatike. Për ruterat shkruaj numrat serikë.</div>
  `+x.rreshta.map((l,i)=>l.t==='r'?`<div class="card"><b>${esc(l.lloji)} ruter</b> · porositur: ${l.sasia}
  <label>${l.lloji==='Optik'?'Një ruter për rresht: Sr dhe GPON (me hapësirë mes tyre)':'Një ruter për rresht: Sr (numri serik)'}</label><textarea id="pm_r${i}" rows="${Math.min(8,Math.max(3,l.sasia))}" autocapitalize="none" style="width:100%"></textarea></div>`
- :`<div class="card"><b>${l.t==='n'?'Mall i ri':esc(l.emri)}</b> · porositur: ${l.sasia}
+ :`<div class="card"><b>${esc(l.emri)}</b> · porositur: ${l.sasia}
  ${l.t==='n'?`<label>Emri (regjistrohet në magazinë)</label><input type="text" id="pm_e${i}" value="${esc(l.emri)}">`:''}
  <label>Sasia që mbërriti</label><input type="tel" inputmode="numeric" id="pm_q${i}" value="${l.sasia}"></div>`).join('')+
  `<label>Data e mbërritjes</label><input type="date" id="pm_d" value="${today()}">
@@ -3928,7 +3926,7 @@ function porMbSave(id){
    x.mb.push({i:p.i,rows:p.rows});
   }else{
    let sh=l.shifra;
-   if(l.t==='n'){const kk=c==='Neotell'?'':c,k6=load(K6);sh=regCode(kk);const o={shifra:sh,emri:p.emri,sasia:0,perdorimi:''};if(kk)o.kompania=kk;k6.push(o);save(K6,k6)}
+   if(l.t==='n'){const kk=c==='Neotell'?'':c,k6=load(K6),ex=k6.find(z=>(z.kompania||'')===kk&&z.emri.toLowerCase()===p.emri.toLowerCase());if(ex)sh=ex.shifra;else{sh=regCode(kk);const o={shifra:sh,emri:p.emri,sasia:0,perdorimi:''};if(kk)o.kompania=kk;k6.push(o);save(K6,k6)}}
    if(p.q>0){
     const k6=load(K6),it=k6.find(z=>z.shifra===sh);
     if(it){it.sasia+=p.q;save(K6,k6);const m=load(K7),e={id:Date.now()+(seq++),data,tip:'Hyrje',shifra:sh,emri:it.emri,sasia:p.q,shenim:'Porosia #'+x.nr,nga:porKomp(x),fletedalje:dok};if(it.kompania)e.kompania=it.kompania;m.unshift(e);save(K7,m)}
@@ -3939,8 +3937,7 @@ function porMbSave(id){
  x.status='mberritur';x.dataMb=data;x.dok=dok;save(KPO,a);actLog('Mbërriti porosia','#'+x.nr+' '+porKomp(x));
  alert('U futën në magazinë!');go('porview',x.id);
 }
-async function porPdf(id,send){
- const x=load(KPO).find(z=>z.id===id);if(!x)return;
+async function porBlob(x){
  const T=window.trL||(t=>t),mb=x.mb||[];
  const rows=[['Kompania',porKomp(x)],['Data',x.data],['Statusi',porSt(x.status)+(x.dataMb?' ('+x.dataMb+')':'')]];
  if(x.shenim)rows.push(['Shënim',x.shenim]);
@@ -3951,9 +3948,24 @@ async function porPdf(id,send){
  const tr2=rows.map(r=>[T(r[0]),r[0]==='#'||r[0]==='-'||r[0]==='Data'||r[0]==='Kompania'?T(r[1]):T(r[1])]);
  window.PDF_ST=T('Përgjegjësi');
  let b;try{b=await pdfBlob(T('Porosi')+' #'+x.nr,tr2,mySig())}finally{window.PDF_ST=''}
- if(!b){alert('Nuk u krijua PDF');return}
+ return b;
+}
+async function porPdf(id,send){
+ const x=load(KPO).find(z=>z.id===id);if(!x)return;
+ const b=await porBlob(x);if(!b){alert('Nuk u krijua PDF');return}
  PDFCUR={blob:b,name:'Porosi-'+x.nr+'.pdf',t:'Porosi #'+x.nr+' · '+porKomp(x)};
  if(send)pdfShare();else pdfDownload();
+}
+async function porAuto(id){
+ try{
+  const x=load(KPO).find(z=>z.id===id);if(!x)return;
+  const b=await porBlob(x);if(!b)return;
+  const name='Porosi-'+x.nr+'.pdf';PDFCUR={blob:b,name,t:'Porosi #'+x.nr+' · '+porKomp(x)};
+  pdfDownload();
+  const cps=(localStorage.getItem('adn_kopje_em')??'faahmeti@gmail.com, v.ballazhi@gmail.com').split(/[,;\s]+/).filter(e=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  if(mailUrl()&&cps.length){const pdf=await blobB64(b);for(const to of cps)mailQueue({type:'pdf',to,subject:'ADN VBT - Porosi #'+x.nr+' · '+porKomp(x),body:'Porosia #'+x.nr+' te '+porKomp(x)+'.\n\nADN VBT',name,pdf});mailToast('PDF po dërgohet me email')}
+  if(confirm('PDF u ruajt në telefon'+(mailUrl()&&cps.length?' dhe po dërgohet me email':'')+'. Ta fshij porosinë nga aplikacioni tani?')){save(KPO,load(KPO).filter(z=>z.id!==id));go('porlist')}
+ }catch(e){}
 }
 let GR_S='';
 function magGraf(){
@@ -4221,7 +4233,7 @@ async function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-10-l';
+const APP_VER='2026-12-10-m';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
