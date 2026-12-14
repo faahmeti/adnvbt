@@ -2105,10 +2105,11 @@ function instItem(x,s){
 async function pdfStampComp(sig,lb){
  const F=firmaGet();if(!F.sig&&!F.vula)return null;
  const [a,b,c]=await Promise.all([ntLoadImg(sig),ntLoadImg(F.sig),ntLoadImg(F.vula)]);
- const cv=document.createElement('canvas');cv.width=900;cv.height=320;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,900,320);
+ const cv=document.createElement('canvas');cv.width=900;cv.height=300;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,900,300);
  const fit=(im,x,y,w,h)=>{if(!im)return;const s=Math.min(w/im.width,h/im.height);g.drawImage(im,x+(w-im.width*s)/2,y+(h-im.height*s)/2,im.width*s,im.height*s)};
- g.fillStyle='#333';g.font='bold 22px Arial';if(lb!=='')g.fillText(lb||'Punetori',10,24);g.fillText('ADN VBT (firma dhe vula)',470,24);
- fit(a,10,34,420,270);fit(c,470,34,420,270);fit(b,520,150,320,150);
+ g.fillStyle='#333';g.font='bold 22px Arial';if(lb!=='')g.fillText(lb||'Punetori',10,24);g.fillText('ADN VBT',520,24);
+ g.globalAlpha=.9;fit(c,520,34,260,250);g.globalAlpha=1;
+ fit(a,230,70,380,200);fit(b,600,150,260,110);
  return cv.toDataURL('image/png');
 }
 let PB_K='all',PB_P='all',PB_C='all',PB_D='',PB_Q='';
@@ -2136,15 +2137,29 @@ function dliData(){
   if(PB_D&&String(o.kryer||'').slice(0,10)!==PB_D)return false;
   return !q||[o.emri,o.adresa,o.pershkrimi,o.koment,o.kryerEmri].join(' ').toLowerCase().includes(q)}).sort((a,b)=>String(b.kryer).localeCompare(String(a.kryer)));
 }
+function dliGroup(l){
+ if(PB_P!=='all')return l;
+ const live=nzLive(),out=[],used=new Set();
+ l.forEach(o=>{
+  if(typeof o.id!=='number'){out.push(o);return}
+  const g=nzGrpKey(o,live);if(!g){out.push(o);return}
+  if(used.has(g))return;
+  const ps=nzGrpParts(o);if(ps.length<2){out.push(o);return}
+  used.add(g);const f=ps[0],mat=[];
+  ps.forEach(p=>(p.materialeKryer||[]).forEach(q=>{const e=!q.sr&&mat.find(z=>!z.sr&&z.shifra===q.shifra&&z.emri===q.emri&&z.p===q.p);if(e)e.q=(+e.q||0)+(+q.q||0);else mat.push(Object.assign({},q))}));
+  out.push(Object.assign({},f,{_ps:ps,nr:ps.map(p=>p.nr).join(' + #'),kryerEmri:ps.map(p=>p.kryerEmri||p.punetoriEmri||'').filter(Boolean).join(' + '),materialeKryer:mat,trasa:(ps.find(p=>p.trasa)||{}).trasa,koment:ps.map(p=>(p.kryerEmri||p.punetoriEmri||'')+': '+(p.koment||'')).filter(x=>/: .+/.test(x)).join(' · '),pershkrimi:ps.map(p=>p.pershkrimi).filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' · ')}));
+ });
+ return out;
+}
 function dliDraw(){
- const l=dliData(),F=firmaGet();
+ const l=dliGroup(dliData()),F=firmaGet();
  document.getElementById('dl_o').innerHTML=`<div class="card" style="background:#fff5f5"><b>${l.length}</b> urdhra të kryer${F.vula||F.sig?'':'<div style="font-size:13px;color:#c92a2a">Vula e firmës nuk është vendosur (Admini → Firma dhe vula).</div>'}</div>`+
  (l.length?l.map(o=>`<div class="card"><b>#${esc(o.nr)} · ${esc(o.emri||'')}</b> <span class="pill">${esc(o.lloji)}${o.objekti?' · '+esc(o.objekti):''}${o.defTip&&o.defTip!=='Klient'?' · '+esc(o.defTip):''}</span>${o.kompania?' <span class="pill" style="background:#fff0f6;color:#c2255c">'+esc(o.kompania)+'</span>':''}
   <div>${esc(o.adresa||'')} · ${esc(String(o.kryer||'').slice(0,10))} · ${esc(o.kryerEmri||o.punetoriEmri||'')}</div>
   ${o.pershkrimi?'<div style="font-size:14px">'+esc(o.pershkrimi)+'</div>':''}
   ${(o.materialeKryer||[]).length?'<div style="font-size:13px;color:#1971c2">Harxhimi: '+o.materialeKryer.map(m=>esc(m.emri)+' <b>'+m.q+'</b>').join(', ')+'</div>':''}
   ${trTxt(o.trasa)}${o.lat||o.link?'<div>'+fbLinks(o)+'</div>':''}${o.koment?'<div style="color:#51606f">'+esc(o.koment)+'</div>':''}
-  ${o.k4?`<button class="btn s" style="background:#0b7285" onclick="go('actedit2','d:${o.k4}')">Ndrysho</button> <button class="btn s" style="background:#1971c2" onclick="pdfRec('d',${o.k4})">Ruaj PDF</button>`:`<button class="btn s" style="background:#0b7285" onclick="go('nzview',${o.id})">Hap urdhrin</button> <button class="btn s" style="background:#1971c2" onclick="dliPdf(${o.id})">Ruaj PDF (me vulë)</button>`}</div>`).join(''):'<div class="empty">Nuk ka urdhra të kryer.</div>');
+  ${o.k4?`<button class="btn s" style="background:#0b7285" onclick="go('actedit2','d:${o.k4}')">Ndrysho</button> <button class="btn s" style="background:#1971c2" onclick="pdfRec('d',${o.k4})">Ruaj PDF</button>`:`<button class="btn s" style="background:#0b7285" onclick="go('nzview',${o.id})">Hap urdhrin</button> <button class="btn s" style="background:#1971c2" onclick="dliPdf(${o.id})">Ruaj PDF (me vulë)</button>${o._ps?' <div style="margin-top:4px">'+o._ps.map(p=>`<button class="btn s" style="background:#5f3dc4" onclick="go('nzview',${p.id})">Hap #${esc(p.nr)} (${esc(p.kryerEmri||p.punetoriEmri||'')})</button>`).join(' ')+'</div>':''}`}</div>`).join(''):'<div class="empty">Nuk ka urdhra të kryer.</div>');
 }
 function dliPdf(id){const o=nzLive().find(x=>x.id===id);if(o)pdfOffer('z',o)}
 let SI_P='all',SI_D='';
@@ -2374,7 +2389,7 @@ async function pdfBlob(title,rows,sig,photos){
  });
  const comp=(title.indexOf('Nalog #')===0||window.PDF_ST)?await pdfStampComp(sig,window.PDF_ST||undefined):null;
  const img=await jpegOfPng(comp||sig);if(img&&comp)img.cmp=1;let imgPlace='';
- if(img){const w=Math.min(img.cmp?330:220,img.w),h=w*img.h/img.w;need(h+30);y-=6;add('F2',11,40,'Nenshkrimi');y-=h+8;imgPlace='q '+w.toFixed(0)+' 0 0 '+h.toFixed(0)+' 40 '+y.toFixed(0)+' cm /Im1 Do Q';pages[pages.length-1].push(imgPlace)}
+ if(img){const w=Math.min(img.cmp?250:220,img.w),h=w*img.h/img.w;need(h+30);y-=6;add('F2',11,40,'Nenshkrimi');y-=h+8;imgPlace='q '+w.toFixed(0)+' 0 0 '+h.toFixed(0)+' 40 '+y.toFixed(0)+' cm /Im1 Do Q';pages[pages.length-1].push(imgPlace)}
  const ph=[];for(const u of (photos||[]).slice(0,6)){try{const im=await jpegOfPng(u);if(im)ph.push(im)}catch(e){}}
  if(ph.length){need(40);y-=8;add('F2',12,40,'Fotot');y-=8;let rowY=0;
   ph.forEach((im,i)=>{const sc=Math.min(240/im.w,180/im.h),w=im.w*sc,h=im.h*sc,col=i%2;
@@ -4386,7 +4401,7 @@ async function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-10-x';
+const APP_VER='2026-12-10-z';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
