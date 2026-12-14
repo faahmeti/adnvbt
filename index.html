@@ -3042,6 +3042,19 @@ function nzRouterRead(){
  const p=v.split('|'),r=load(K11).find(x=>x.sr===p[0]&&rcomp(x)===(p[1]||'Neotell'));
  return {sr:p[0],c:p[1]||'Neotell',lloji:r?r.lloji:'',gpon:r?(r.gpon||''):''};
 }
+function nzKlAdd(o,mat,desc,d){
+ try{
+  if(o.subjekti&&o.subjekti!=='Klient')return;
+  const k=load(K1),nm=String(o.emri).trim().toLowerCase();let c=k.find(x=>String(x.emri).trim().toLowerCase()===nm);
+  const ex=fkEx(o).map(e=>e.d+(e.u==='m'?': '+e.q+' m':'')).join('; '),note='Nga urdhri #'+o.nr+(desc?': '+desc:'')+(ex?' · '+ex:'');
+  if(c){
+   if(!c.tel)c.tel=o.tel||'';if(!c.email)c.email=o.klientEmail||'';if(!c.adresa)c.adresa=o.adresa||'';
+   if(c.nga==='instalim'){c.materiale=(c.materiale||[]).concat(mat);c.saldimet=(+c.saldimet||0)+(+o.saldime||0)}
+   c.shenime=((c.shenime||'')+' '+note).trim();
+  }else k.unshift({id:Date.now()+1,emri:o.emri,adresa:o.adresa||'',tel:o.tel||'',email:o.klientEmail||'',data:d,optika:true,shenime:note,nenshkrimi:'',saldimet:+o.saldime||0,materiale:mat,nga:'instalim'});
+  save(K1,k);
+ }catch(e){}
+}
 function nzAutoSave(o){
  if(o.autoSec)return;
  if(o.lloji==='Defekt'&&o.defTip&&o.defTip!=='Klient'){o.defRrjet=1;return}
@@ -3058,13 +3071,13 @@ function nzAutoSave(o){
  }else if(o.lloji==='Instalim'&&o.tehn==='LTE'){
   const a=load(K3),I=o.inst||{};
   a.unshift({id:Date.now(),emri:I.emri||o.emri,adresa:I.adr||o.adresa||'',tel:o.tel||'',email:o.klientEmail||'',data:I.data||d,kompania:o.kompania||'',subjekti:o.subjekti||'',shenime:'Nga urdhri #'+o.nr+(desc?': '+desc:''),materiale:mat,saldimet:I.sald||0,nalogNr:o.nr});
-  save(K3,a);o.autoSec='LTE';
+  save(K3,a);o.autoSec='LTE';nzKlAdd(o,mat,desc,d);
  }else if(o.lloji==='Instalim'){
   const n=nextNalog(),a=load(K12),I=o.inst||{};
   const rec={email:o.klientEmail||'',tel:o.tel||'',tehn:o.tehn||'',subjekti:o.subjekti||'',id:Date.now(),tip:I.tip||o.objekti||'Banesë',kompania:o.kompania||'',nalog:String(n),emri:I.emri||o.emri,adresa:I.adr||o.adresa||'',data:I.data||d,shenime:'Nga urdhri #'+o.nr+(desc?': '+desc:''),puntori:pun,saldimet:I.sald||0,materiale:mat,pergjegjes:I.resp||'',nenshkrimi:I.sig||'',nalogNr:o.nr};
   if(I.tip==='Trasë'){rec.kabllo=I.kab;rec.ngjyrat=I.ngj||[]}
   a.unshift(rec);
-  save(K12,a);localStorage.setItem(KIN,String(n));o.autoSec='Instalim';
+  save(K12,a);localStorage.setItem(KIN,String(n));o.autoSec='Instalim';nzKlAdd(o,mat,desc,d);
  }
  if(o.autoSec)nzUpsert(o);
 }
@@ -4432,7 +4445,7 @@ async function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-11-b';
+const APP_VER='2026-12-11-c';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
