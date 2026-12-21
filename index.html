@@ -3239,7 +3239,6 @@ function nzRouterRead(){
 function nzKlAdd(o,mat,desc,d){
  try{
   if(o.klPend||o.klWait)return;
-  if(o.subjekti&&o.subjekti!=='Klient')return;
   const k=load(K1),nm=String(o.emri).trim().toLowerCase();let c=k.find(x=>String(x.emri).trim().toLowerCase()===nm);
   const ex=fkEx(o).map(e=>e.d+(e.u==='m'?': '+e.q+' m':'')).join('; '),note='Nga urdhri #'+o.nr+(desc?': '+desc:'')+(ex?' · '+ex:'');
   if(c){
@@ -3284,6 +3283,8 @@ function nzAutoSave(o){
   if(I.tip==='Trasë'){rec.kabllo=I.kab;rec.ngjyrat=I.ngj||[]}
   a.unshift(rec);
   save(K12,a);localStorage.setItem(KIN,String(n));o.autoSec='Instalim';nzKlAdd(o,mat,desc,d);
+ }else if(o.lloji==='Instalim në rrjet'&&!o.klDone){
+  nzKlAdd(o,mat,desc,d);if(!o.klPend&&!o.klWait)o.klDone=1;nzUpsert(o);
  }
  if(o.autoSec)nzUpsert(o);
 }
@@ -3579,19 +3580,19 @@ function nzDel(id){
 }
 /* ---------- ÇFARË KE HARXHUAR (checkbox) ---------- */
 const NZ_CATS={kabllo:/kabll|kabel|cable|fib/i,zatega:/zateg/i,bire:/bire|bira|birë/i,konektor:/konektor|connector|rj ?45|\blan\b/i,kuti:/kuti/i};
-function NZ_CHK(o){return o.lloji==='Instalim'||(o.lloji==='Defekt'&&(!o.defTip||o.defTip==='Klient'))}
+function NZ_CHK(o){return true}
 function nzChkBlock(o){
  const L=[['kabllo','🔌 Kabllo'],['zatega','📎 Zatega'],['bire','🔩 Bire'],['sald','🔥 Saldime'],['konektor','🔗 Konektor LAN'],['kuti','📦 Kuti klienti'],['ruter','🌐 Ruter i ri']];
  return `<h3 style="margin:16px 0 4px">Çfarë ke harxhuar? (shëno)</h3><div class="card" style="font-size:14px">Shëno vetëm atë që ke përdorur. Për secilën hapet fusha e sasisë.${o.tehn?' Ruterat shfaqen vetëm për '+esc(o.tehn)+'.':''}`+
- L.map(x=>`<label style="display:flex;align-items:center;gap:10px;margin:8px 0;font-size:16px"><input type="checkbox" style="width:22px;height:22px" onchange="nzChk('${x[0]}',this.checked,'${esc(o.tehn||'')}')"> ${x[1]}</label>`).join('')+'</div>';
+ L.map(x=>`<label style="display:flex;align-items:center;gap:10px;margin:8px 0;font-size:16px"><input type="checkbox" style="width:22px;height:22px" onchange="nzChk('${x[0]}',this.checked,'${esc(o.tehn||'')}')"> ${x[1]}</label><div id="chk_${x[0]}" style="margin:0 0 8px 6px"></div>`).join('')+'</div>';
 }
 function nzChk(k,on,tehn){
- if(k==='sald'){const w=document.getElementById('sald_w');if(w)w.style.display=on?'block':'none';return}
+ if(k==='sald'){const w=document.getElementById('sald_w'),sl=document.getElementById('chk_sald');if(w){if(sl&&on)sl.appendChild(w);w.style.display=on?'block':'none'}return}
  const host=document.getElementById('mat_rows');
  if(!on){host.querySelectorAll('[data-cat="'+k+'"]').forEach(r=>r.remove());return}
  const before=host.children.length;matAdd('mat_rows',0,1);
  if(host.children.length===before)return;
- const r=host.lastElementChild;r.dataset.cat=k;
+ const r=host.lastElementChild;r.dataset.cat=k;{const sl=document.getElementById('chk_'+k);if(sl)sl.appendChild(r)}
  const s=r.querySelector('select'),keep=op=>{
   const t=op.textContent,v=op.value.replace(/^P:/,'');
   if(k==='ruter'){const rt=rtFind(v);return !!rt&&(!tehn||rt.l===tehn)}
@@ -3724,7 +3725,7 @@ async function nzFinish(id){
  o.kompania=kompVal('z_kompd');o.kryerSig=mySig();delete o.pakryer;o.statusi='kryer';o.kryer=new Date().toISOString();o.kryerNga=curUser;o.kryerEmri=curFullName();
  if(isT){o.trasa=trRec();trApply(o)}
  const nP=/^(\d+)\/(\d+)$/.exec(o.pjesa||''),isLast=!nP||nP[1]===nP[2];
- if(!o.autoSec&&o.lloji==='Instalim'&&(!o.subjekti||o.subjekti==='Klient')){if(!isLast){o.klWait=1}else if(confirm('A është klienti aktiv?\nOK = Po, shtoje te lista e klientëve\nCancel = Jo, mbete si i pa përfunduar në faqen kryesore')) {delete o.klPend;delete o.klWait}else o.klPend=1}
+ if(!o.autoSec&&!o.klDone&&(o.lloji==='Instalim'||o.lloji==='Instalim në rrjet')){if(!isLast){o.klWait=1}else if(confirm('A është klienti aktiv?\nOK = Po, shtoje te lista e klientëve\nCancel = Jo, mbete si i pa përfunduar në faqen kryesore')) {delete o.klPend;delete o.klWait}else o.klPend=1}
  nzUpsert(o);nzRouterApply(o);try{nzAutoSave(o)}catch(e){}
  if(isLast&&!o.klPend&&!o.klWait){try{nzGrpParts(o).filter(z=>z.klWait&&z.id!==o.id).forEach(z=>{delete z.klWait;nzKlAdd(z,z.materialeKryer||[],[z.pershkrimi,z.koment].filter(Boolean).join(' · '),today());nzUpsert(z)})}catch(e){}}
  try{const d=nzRows(o),blob=await pdfBlob(d.t,d.r,d.sig,d.photos);localStorage.setItem('adn_nzpdf_'+o.id,await blobB64(blob))}catch(e){}
@@ -4722,7 +4723,7 @@ async function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-11-m';
+const APP_VER='2026-12-11-o';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
