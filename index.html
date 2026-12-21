@@ -3076,9 +3076,9 @@ function kPune(f){
  const SC=DS?'~':'';
  const ndU=new Set(getUsers().filter(u=>u.role==='ndert').map(u=>u.username));
  const R=[];
- nzLive().filter(o=>o.statusi==='kryer'&&(!DS||ndU.has(o.punetori))).forEach(o=>R.push({t:'Nalog',k:o.kompania||'',x:'#'+o.nr+' · '+o.emri,d:String(o.kryer||o.krijuar||'').slice(0,10),s:(o.kryerEmri||o.punetoriEmri||'')}));
- if(!DS)load(K4).forEach(o=>R.push({t:'Defekt',k:o.kompania||'',x:'#'+o.nr+' · '+o.emri,d:o.data,s:o.adresa||''}));
- if(!DS)load(K12).forEach(o=>R.push({t:'Instalim '+(o.tip||''),k:o.kompania||'',x:o.emri+(o.nalog?' · nalog '+o.nalog:''),d:o.data,s:o.adresa||''}));
+ nzLive().filter(o=>o.statusi==='kryer'&&(!DS||ndU.has(o.punetori))).forEach(o=>{const ps=nzGrpParts(o);if(ps[0].id!==o.id)return;R.push({t:'Nalog',k:o.kompania||'',x:ps.map(z=>'#'+z.nr).join(' + ')+' · '+o.emri,d:String(o.kryer||o.krijuar||'').slice(0,10),s:[...new Set(ps.map(z=>z.kryerEmri||z.punetoriEmri||''))].join(' + '),det:ps.map(kpBlk)})});
+ if(!DS)load(K4).forEach(o=>R.push({t:'Defekt',k:o.kompania||'',x:'#'+o.nr+' · '+o.emri,d:o.data,s:o.adresa||'',det:kpRec(o)}));
+ if(!DS)load(K12).forEach(o=>R.push({t:'Instalim '+(o.tip||''),k:o.kompania||'',x:o.emri+(o.nalog?' · nalog '+o.nalog:''),d:o.data,s:o.adresa||'',det:kpRec(o)}));
  load(K16).forEach(o=>R.push({t:'Dërtim',k:o.kompania||'',x:'#'+(o.nr||'-')+' · '+o.rruga,d:o.data,s:(o.userEmri||o.user||'')+' · '+({pritje:'në pritje',pranuar:'pranuar',refuzuar:'refuzuar'}[o.status]||o.status||'')}));
  const key=r=>KSTD.includes(r.k)?r.k:(r.k?'Tjetër':'Pa kompani'),tabs=['','Telekom','A1','Neotell','Tjetër','Pa kompani'];
 const CO=['Telekom','A1','Neotell','Tjetër','Pa kompani'],ty=['Nalog','Defekt','Instalim','Dërtim'],tyN={Nalog:'Urdhëra të kryera',Defekt:'Defekte',Instalim:'Instalime',Dërtim:'Dërtime'};
@@ -3092,9 +3092,22 @@ const CO=['Telekom','A1','Neotell','Tjetër','Pa kompani'],ty=['Nalog','Defekt',
  <b>Llojet e punës</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px">${ty.map(t=>cb(KPT2,t,tyN[t],'kp2TogT')).join('')}</div>
  <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn s" style="margin:0;background:#868e96" onclick="kp2All(1)">Zgjidh të gjitha</button><button class="btn s" style="margin:0;background:#868e96" onclick="kp2All(0)">Hiq të gjitha</button><button class="btn s" style="margin:0;background:#1971c2" onclick="kp2Pdf()">📄 Ruaj PDF</button></div>
  <div class="card" style="background:#e7f5ff;margin-top:10px"><b>${KPC2.length===CO.length?'Të gjitha kompanitë':esc(KPC2.join(', ')||'Asnjë kompani')}</b><div>${ty.map(t=>tyN[t]+': <b>'+l.filter(r=>r.t.indexOf(t)===0).length+'</b>').join(' · ')}</div></div>`+
- (grp.length?grp.map(z=>`<h3 style="margin:14px 0 6px">${tyN[z.t]} (${z.g.length})</h3>`+z.g.map(r=>`<div class="card"><b>${esc(r.x)}</b> <span class="pill">${esc(r.t)}</span> <span class="pill" style="background:#fff0f6;color:#c2255c">${esc(r.k||'Pa kompani')}</span><div style="font-size:13px;color:#51606f">${esc(r.d)}${r.s?' · '+esc(r.s):''}</div></div>`).join('')).join(''):'<div class="empty">Nuk ka punë të regjistruara.</div>');
+ (grp.length?grp.map(z=>`<h3 style="margin:14px 0 6px">${tyN[z.t]} (${z.g.length})</h3>`+z.g.map(r=>`<div class="card"><b>${esc(r.x)}</b> <span class="pill">${esc(r.t)}</span> <span class="pill" style="background:#fff0f6;color:#c2255c">${esc(r.k||'Pa kompani')}</span><div style="font-size:13px;color:#51606f">${esc(r.d)}${r.s?' · '+esc(r.s):''}</div>${kpDetH(r.det)}</div>`).join('')).join(''):'<div class="empty">Nuk ka punë të regjistruara.</div>');
 }
 let KPC2=null,KPT2=null;
+function kpBlk(z){
+ return {w:z.kryerEmri||z.punetoriEmri||'',mat:z.materialeKryer||[],sald:+z.saldime||0,ex:(function(){try{return fkEx(z).map(e=>e.d+(e.u==='m'?': '+e.q+' m':e.q>1?' x'+e.q:''))}catch(e){return []}})(),koment:z.koment||''};
+}
+function kpRec(x){
+ let w='';try{const m=/urdhri #(\d+)/.exec(x.shenime||''),nr=x.nalogNr||(m&&m[1]),o=nr&&nzLive().find(z=>String(z.nr)===String(nr));if(o)w=o.kryerEmri||o.punetoriEmri||''}catch(e){}
+ return [{w:w||x.puntori||'',mat:x.materiale||[],sald:+x.saldimet||0,ex:[],koment:''}].concat(recParts(x).map(p=>({w:p.who,mat:p.mat,sald:p.sald,ex:p.ex,koment:p.koment})));
+}
+function kpBlkTxt(b){
+ const p=[];if(b.mat&&b.mat.length)p.push('Materialet: '+b.mat.map(i=>(i.emri||i.shifra)+' x'+(i.q!=null?i.q:i.sasia)+(i.sr?' (Sr '+i.sr+')':'')+(i.from?' (nga '+i.from+')':'')).join(', '));
+ if(b.sald)p.push('Saldime: '+b.sald);if(b.ex&&b.ex.length)p.push(b.ex.join('; '));if(b.koment)p.push('Koment: '+b.koment);
+ return (b.w?b.w+': ':'')+(p.join(' · ')||'pa harxhime');
+}
+function kpDetH(d){return (d||[]).map(b=>'<div style="font-size:13px;margin-top:4px;color:#364fc7">👷 '+esc(kpBlkTxt(b))+'</div>').join('')}
 function kp2TogC(v){KPC2=KPC2.includes(v)?KPC2.filter(x=>x!==v):KPC2.concat(v);go('kpune',window.KPV2?window.KPV2.SC:'')}
 function kp2TogT(v){KPT2=KPT2.includes(v)?KPT2.filter(x=>x!==v):KPT2.concat(v);go('kpune',window.KPV2?window.KPV2.SC:'')}
 function kp2All(on){KPC2=on?['Telekom','A1','Neotell','Tjetër','Pa kompani']:[];KPT2=on?['Nalog','Defekt','Instalim','Dërtim']:[];go('kpune',window.KPV2?window.KPV2.SC:'')}
@@ -3102,7 +3115,7 @@ async function kp2Pdf(){
  const V=window.KPV2;if(!V||!V.grp.length){alert('Nuk ka punë për t\'u ruajtur.');return}
  const T=window.trL||(t=>t),N={Nalog:'Urdhëra të kryera',Defekt:'Defekte',Instalim:'Instalime',Dërtim:'Dërtime'};
  const rows=[[T('Kompanitë'),KPC2.length===5?T('Të gjitha kompanitë'):KPC2.join(', ')]];
- V.grp.forEach(z=>{rows.push(['#',T(N[z.t])+' ('+z.g.length+')']);z.g.forEach(r=>rows.push(['-',r.d+' · '+r.x+' · '+(r.k||T('Pa kompani'))+(r.s?' · '+r.s:'')]))});
+ V.grp.forEach(z=>{rows.push(['#',T(N[z.t])+' ('+z.g.length+')']);z.g.forEach(r=>{rows.push(['-',r.d+' · '+r.x+' · '+(r.k||T('Pa kompani'))+(r.s?' · '+r.s:'')]);(r.det||[]).forEach(b=>rows.push(['',kpBlkTxt(b)]))})});
  window.PDF_ST=' ';let b;try{b=await pdfBlob(T('Punët e bëra sipas kompanisë'),rows,null)}finally{window.PDF_ST=''}
  if(!b){alert('Nuk u krijua PDF');return}
  PDFCUR={blob:b,name:'Punet-sipas-kompanise-'+today()+'.pdf',t:'Punët sipas kompanisë'};pdfDownload();
@@ -4777,7 +4790,7 @@ async function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-11-q';
+const APP_VER='2026-12-11-r';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
