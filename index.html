@@ -2953,6 +2953,16 @@ function nzSync(force){
  if(NZ_BUSY&&NZ_P)return NZ_P;
  NZ_P=nzSync0(force).finally(()=>{NZ_P=null});return NZ_P;
 }
+/* Te punëtori: urdhrat e kryer (të dërguar) nuk ruhen me foto/firma, as nuk shfaqen */
+function nzSlim(o,mx){
+ if(isMgr()||o.statusi!=='kryer'||(o.upd||0)>mx)return o;
+ const c={};
+ for(const k in o){const v=o[k];
+  if(typeof v==='string'&&v.startsWith('data:'))c[k]='';
+  else if(Array.isArray(v)&&v.some(z=>typeof z==='string'&&z.startsWith('data:')))c[k]=[];
+  else c[k]=v}
+ c.loc=1;return c;
+}
 async function nzSync0(force){
  const url=mailUrl();if(!url)return false;
  if(navigator.onLine===false){NZ_ERR='Telefoni raporton se nuk ka internet.';return false}
@@ -2963,12 +2973,12 @@ async function nzSync0(force){
    if(j0&&j0.error){NZ_ERR='Çelësi i sinkronizimit është gabim (Cilësimet → çelësi).';throw 0}
    if(!j0||!Array.isArray(j0.orders)){NZ_ERR='Skripti i Google është version i vjetër (duhet v4).';throw 0}NZ_V2=true}
   let SY=0;try{SY=+localStorage.getItem('adn_nz_synced')||0}catch(e){}
-  const snap=nzAll(),send=force?snap:snap.filter(o=>!o.upd||o.upd>SY),mx=snap.reduce((m,o)=>Math.max(m,o.upd||0),0);
+  const snap=nzAll(),send=(force?snap:snap.filter(o=>!o.upd||o.upd>SY)).filter(o=>!o.loc),mx=snap.reduce((m,o)=>Math.max(m,o.upd||0),0);
   const body=JSON.stringify({key:mailKey(),type:'nalog_sync',orders:send});st='POST (dërgimi, '+Math.round(body.length/1024)+' KB)';NZ_KB=Math.round(body.length/1024);
   const r=await nzFetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body});
   const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){NZ_ERR='Përgjigje jo-JSON nga serveri (HTTP '+r.status+'). '+t.slice(0,80).replace(/<[^>]*>/g,' ');throw 0}
   if(j&&j.error){NZ_ERR='Serveri: '+j.error;throw 0}
-  if(j&&Array.isArray(j.orders)){const m={};j.orders.forEach(o=>m[o.id]=o);nzAll().forEach(o=>{const c=m[o.id];if(!c||(o.upd||0)>(c.upd||0))m[o.id]=o});nzPut(Object.keys(m).map(k=>m[k]));NZ_LAST=Date.now();ok=true;try{localStorage.setItem('adn_nz_synced',String(mx))}catch(e){}}
+  if(j&&Array.isArray(j.orders)){const m={};j.orders.forEach(o=>m[o.id]=o);nzAll().forEach(o=>{const c=m[o.id];if(!c||(o.upd||0)>(c.upd||0))m[o.id]=o});nzPut(Object.keys(m).map(k=>nzSlim(m[k],mx)));NZ_LAST=Date.now();ok=true;try{localStorage.setItem('adn_nz_synced',String(mx))}catch(e){}}
  }catch(e){if(!NZ_ERR)NZ_ERR=(e&&e.name==='AbortError'?'Serveri nuk u përgjigj brenda 90 sekondave':(e&&e.message?e.message:'gabim'))+' · hapi: '+st+' · madhësia e të dhënave: '+(NZ_KB||Math.round(JSON.stringify(nzAll()).length/1024))+' KB'}
  NZ_BUSY=false;
  if(NZ_AGAIN){NZ_AGAIN=false;setTimeout(nzSync,300)}
@@ -3220,7 +3230,7 @@ function nzList(f){
  if(!role){return}
  f=f==='done'?'done':'open';
  title.textContent='URDHËRAT';
- const all=nzLive(),op=all.filter(o=>o.statusi!=='kryer'),dn=all.filter(o=>o.statusi==='kryer'&&!o.verif);
+ const all=nzLive(),op=all.filter(o=>o.statusi!=='kryer'),dn=isMgr()?all.filter(o=>o.statusi==='kryer'&&!o.verif):[];
  const l=(f==='open'?op:dn.filter(o=>{const ps=nzGrpParts(o);return ps.length<2||ps[0].id===o.id})).slice().sort((a,b)=>String(b.krijuar).localeCompare(String(a.krijuar)));
  app.innerHTML=(isMgr()?`<button class="btn" style="margin-top:0" onclick="go('nznew')">+ Urdhër i ri</button>`:'')+`<button class="btn s" style="background:#495057;margin:6px 0 0" onclick="nzSyncNow('list')">🔄 Sinkronizo tani</button>`+
  `<div style="display:flex;gap:6px;margin:10px 0"><button class="btn s" style="margin:0;${f==='open'?'background:#d9480f':''}" onclick="go('nzlist','open')">Të pa kryera (${op.length})</button><button class="btn s" style="margin:0;${f==='done'?'background:#198754':''}" onclick="go('nzlist','done')">Të kryera (${dn.length})</button></div>`+
@@ -3238,7 +3248,7 @@ function nzMine(){
  title.textContent='Përgjigje ndaj urdhërave';
 
  const me=String(curUser||'').trim().toLowerCase(),wid=(workerOfUser(curUser)||{}).id||0;
- const l=nzLive().filter(o=>o.punetori===curUser||String(o.punetori||'').trim().toLowerCase()===me||(wid&&o.pid===wid)).sort((a,b)=>(a.statusi==='kryer')-(b.statusi==='kryer')||String(b.krijuar).localeCompare(String(a.krijuar)));
+ const l=nzLive().filter(o=>isMgr()||o.statusi!=='kryer').filter(o=>o.punetori===curUser||String(o.punetori||'').trim().toLowerCase()===me||(wid&&o.pid===wid)).sort((a,b)=>(a.statusi==='kryer')-(b.statusi==='kryer')||String(b.krijuar).localeCompare(String(a.krijuar)));
  app.innerHTML=`<button class="btn s" style="background:#0b7285;margin-bottom:8px" onclick="go('mymat')">📦 Materialet e mia</button> <button class="btn s" style="background:#495057;margin-bottom:8px" onclick="nzSyncNow('mine')">🔄 Sinkronizo tani</button>`+(l.length?l.map(nzCard).join(''):'<div class="empty">Nuk ke urdhëra.</div>');
  if(mailUrl()&&Date.now()-NZ_LAST>3000)nzSync().then(ok=>{if(ok&&title.textContent==='Përgjigje ndaj urdhërave')nzMine()});
 }
@@ -4790,7 +4800,7 @@ async function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-11-r';
+const APP_VER='2026-12-11-s';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
