@@ -1169,7 +1169,6 @@ function magMenu(){
  <button class="big" style="background:#0b7285" onclick="go('magraport')">Çfarë ka harxhuar punëtori<small>Shiko sipas punëtorit dhe datës</small></button>
  <button class="big" style="background:#1971c2" onclick="go('dayrep')">Raporti i ditës<small>Urdhrat e mbyllura, materialet dhe vendndodhjet për çdo punëtor</small></button>
  <button class="big" style="background:#495057" onclick="go('backup')">Kopje rezervë<small>Ruaj ose rikthe të gjitha të dhënat</small></button><button class="big" style="background:#6741d9" onclick="go('hapesira')">Hapësira<small>Sa memorie ka mbetur, arkivi i kontratave</small></button>
- <button class="big" style="background:#c92a2a" onclick="go('kerkesat')">📝 Kërkesat<small>Ndërprerje shërbimi (raskinim kontrate) me vulë dhe nënshkrim</small></button>
  <button class="big" style="background:#e8590c" onclick="go('porlist')">Porosi te kompanitë<small>Porosit mall ose ruterë, shëno kur mbërrijnë, PDF me vulë</small></button>
  <button class="big" style="background:#0b7285" onclick="go('magraf')">Grafiku i magazinës<small>Hyrje, dalje dhe stoku sipas muajve</small></button>
  <button class="big" style="background:#5f3dc4" onclick="go('magbal')">Çfarë ka tek punëtorët<small>Sasia e mbetur e secilit punëtor</small></button>
@@ -1801,8 +1800,17 @@ function instList(q,f,k){
 }
 /* ---------- KËRKESAT: NDËRPRERJE SHËRBIMI + KONVERTIM DEFEKT/INSTALIM ---------- */
 const ND_KOMP=['Neotell','A1','Telekom','Tjetër'];
+function ndOK(){try{if(role==='admin'||role==='adm'||role==='shef')return true;return /fadil/i.test((curFullName()+' '+curUser))&&/ahmeti/i.test(curFullName()+' '+curUser)}catch(e){return false}}
+function ndBtn(){return ndOK()?`<button class="big" style="background:#c92a2a" onclick="go('kerkesat')">📝 Kërkesat<small>Ndërprerje shërbimi (raskinim kontrate) me vulë dhe nënshkrim</small></button>`:''}
+function ndOrBtn(o){return ndOK()?`<button class="btn s" style="background:#c92a2a" onclick="ndFromOrd('${o.k4?'d':'z'}',${o.k4||o.id})">⛔ Ndërprerje shërbimi</button> `:''}
+function ndFromOrd(kind,id){
+ const o=kind==='d'?load(K4).find(z=>z.id===id):nzLive().find(z=>z.id===id);if(!o)return;
+ const k={id:Date.now(),user:curUser,kompania:ND_KOMP.includes(o.kompania)?o.kompania:'Neotell',lloji:'total',emri:o.emri||'',adresa:o.adresa||'',tel:o.tel||o.telefoni||'',email:o.email||'',data:today(),nga:kind==='d'?'nga defekt #'+(o.nr||''):'nga urdhri #'+(o.nr||'')};
+ save(KND,[k].concat(load(KND)));actLog('Ndërprerje shërbimi nga urdhri',k.emri);go('ndform',k.id);
+}
 const ndV=id=>((document.getElementById(id)||{}).value||'').trim();
 function ndList(){
+ if(!ndOK()){go('home');return}
  title.textContent='Kërkesat';
  const a=load(KND).slice().sort((x,y)=>y.id-x.id);
  app.innerHTML=`<button class="btn" style="margin-top:0;background:#c92a2a" onclick="go('ndform')">⛔ Ndërprerje shërbimi (kërkesë e re)</button>
@@ -1812,6 +1820,7 @@ function ndList(){
  <button class="btn s" style="background:#1971c2" onclick="ndPdf(${x.id})">Ruaj PDF</button> <button class="btn s" style="background:#0b7285" onclick="go('ndform',${x.id})">Ndrysho</button> <button class="btn s r" onclick="ndDel(${x.id})">Fshi</button></div>`).join(''):'<div class="empty">Nuk ka kërkesa.</div>');
 }
 function ndForm(id){
+ if(!ndOK()){go('home');return}
  const x=id?load(KND).find(z=>z.id===id):null,v=k=>esc(x&&x[k]||'');
  title.textContent=x?'Ndrysho kërkesën':'Ndërprerje shërbimi';
  app.innerHTML=`<label>Kompania (operatori)</label><select id="nd_k">${ND_KOMP.map(k=>`<option${x&&x.kompania===k?' selected':''}>${k}</option>`).join('')}</select>
@@ -1838,11 +1847,52 @@ function ndSave(id,pdf){
  if(pdf){go('kerkesat');ndPdf(x.id)}else{toast('U ruajt');go('kerkesat')}
 }
 function ndDel(id){if(!confirm('Ta fshij kërkesën?'))return;save(KND,load(KND).filter(z=>z.id!==id));ndList()}
+function ndOut(name,html){
+ let d=document.getElementById('pdfdoc');if(!d){d=document.createElement('div');d.id='pdfdoc';document.body.appendChild(d)}
+ d.innerHTML=html;const ot=document.title;document.title='ADN-VBT-'+name.replace(/[^\wЀ-ӿ]+/g,'-');
+ setTimeout(()=>{window.print();setTimeout(()=>{document.title=ot},1500)},150);
+}
+const ndDt=t=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(t||'');return m?m[3]+'.'+m[2]+'.'+m[1]:(t||'')};
+function ndHtmlNeotel(x,comp){
+ const e=v=>v?esc(v):'&nbsp;',B='border:1px solid #000;padding:3px 5px;vertical-align:top;background:#fff;text-align:left;font-size:9.6px;',L=B+'font-weight:normal;',
+  H='background:#555;color:#fff;font-weight:bold;border:1px solid #000;padding:3px 5px;text-align:left;font-size:9.6px;',tot=x.lloji!=='pjesor',
+  ul=v=>'<span style="display:inline-block;border-bottom:1px solid #000;min-width:170px;text-align:center">'+e(v)+'</span>';
+ return '<div style="font-size:9.6px;line-height:1.28;color:#000">'+(firmaGet().nlogo?'<div style="height:48px;margin-bottom:4px"><img src="'+firmaGet().nlogo+'" style="max-height:46px;max-width:200px"></div>':'<div style="height:34px"></div>')+
+ '<div style="text-align:center;font-weight:bold;font-size:12.5px;margin:4px 0 6px">БАРАЊЕ ЗА РАСКИНУВАЊЕ НА ПРЕТПЛАТНИЧКИ ДОГОВОР</div>'+
+ '<div style="text-align:right;margin-bottom:8px"><b>Датум на поднесување:</b> '+ul(ndDt(x.data))+'</div>'+
+ '<div style="margin:5px 0"><span style="display:inline-block;width:12px;height:12px;border:1px solid #000;text-align:center;line-height:11px;font-size:11px">'+(tot?'X':'&nbsp;')+'</span> Целосно раскинување на Претплатничкиот договор бр. '+ul(tot?x.kontrata:'')+'</div>'+
+ '<div style="margin:5px 0 8px"><span style="display:inline-block;width:12px;height:12px;border:1px solid #000;text-align:center;line-height:11px;font-size:11px">'+(tot?'&nbsp;':'X')+'</span> Делумно раскинување на одредена услуга со бр. '+ul(tot?'':x.sherbimi)+'</div>'+
+ '<table style="width:100%;border-collapse:collapse;margin:0"><tr><th colspan="4" style="'+H+'">Податоци за подносител:</th></tr>'+
+ '<tr><td style="'+L+'width:22%">Име презиме/Назив:</td><td colspan="3" style="'+B+'">'+e(x.emri)+'</td></tr>'+
+ '<tr><td style="'+L+'">ЕМБГ/ЕМБС:</td><td style="'+B+'width:30%">'+e(x.embg)+'</td><td style="'+L+'width:17%;font-weight:bold">Референтен број:</td><td style="'+B+'">'+e(x.ref)+'</td></tr>'+
+ '<tr><td style="'+L+'">Адреса:</td><td colspan="3" style="'+B+'">'+e(x.adresa)+'</td></tr>'+
+ '<tr><td style="'+L+'">Телефонски број за контакт:</td><td style="'+B+'">'+e(x.tel)+'</td><td style="'+L+'font-weight:bold">e-mail:</td><td style="'+B+'">'+e(x.email)+'</td></tr>'+
+ '<tr><td style="'+L+'">Датум на раскинување***:</td><td colspan="3" style="'+B+'">'+e(ndDt(x.dataR))+'</td></tr></table>'+
+ '<div style="font-size:8.6px;font-style:italic;margin:2px 0 8px">* Ова барање се пополнува лично од носителот на Договорот или од овластено лице со заверено полномошно на Нотар.</div>'+
+ '<div style="margin-bottom:3px"><b>Со поднесување на ова Барање, Претплатникот потврдува и е согласен дека:</b></div>'+
+ '<div>- е одговорен за плаќање на сите трошоци направени од негова страна кои се евентуално фактурирани со задоцнување или се фактурирани, а не се подмирени од негова страна;<br>'+
+ '- доколку предвремено го раскинува Договорот, односно пред истек на одредено задолжително минимално времетраење на Претплатничкиот договор или Услугата, покрај доспеаните долгови, Претплатникот е должен да плати договорна казна (пенали) согласно Прилогот кон Договорот. Истите дополнително ќе бидат фактурирани во форма на фактура;<br>'+
+ '- ќе ја подмири последната фактура која ќе следи по раскинување на Договорот;<br>'+
+ '- ќе ја врати опремата која му била дадена на користење од страна на НЕОТЕЛ, на денот на поднесување на ова Барање или доколку се работи за надворешна опрема ќе биде присутен на местото за демонтажа на опремата на НЕОТЕЛ и ќе обезбеди непречен пристап за повлекување на опремата од страна на екипите на НЕОТЕЛ;</div>'+
+ '<div style="margin-top:3px"><b><i>Напомена:</i></b><br><i>* НЕОТЕЛ телефонски ќе го контактира Претплатникот за да се договорат за термин за подигнување на опремата доколку истата не е вратена при поднесување на ова Барање. Доколку Претплатникот не биде присутен на денот договорен за демонтажа на опремата или истиот навремено не го презакаже на телефонскиот број 02/55 11 155 или e-mail logistika@neotel.mk целокупната опрема која е во сопственост на НЕОТЕЛ, ќе му биде наплатена на Претплатникот.<br>'+
+ '** Барањето за раскинување ќе се смета за валидно само доколку е поднесено во овој пропишан формат од НЕОТЕЛ, ги содржи сите барани податоци и истите се точни и вистинити и барањето е доставено на точна адреса, до продажно место на НЕОТЕЛ или на е-маил (customercare@neotel.mk) потпишан со дигитален сертификат.<br>'+
+ '*** Датумот на раскинување неможе да биде пократок од 5 (пет) дена од денот на поднесување на барањето. Претплатничкиот договор ќе се смета за раскинат од денот наведен во ова барање. НЕОТЕЛ ќе постапи веднаш, најдоцна во рок од 5 (пет) работни дена од поднесувањето на истото, само доколку се исполнети условите наведени погоре во ова Барање, Претплатничкиот договор и Прилогот кон Договорот.</i></div>'+
+ '<table style="width:100%;border-collapse:collapse;margin:6px 0 10px"><tr><th style="'+H+'">Причини за раскинување на договор:</th></tr><tr><td style="'+B+'height:78px">'+e(x.arsyeja)+'</td></tr></table>'+
+ '<table style="width:100%;border-collapse:collapse;margin:0;page-break-inside:avoid">'+
+ '<tr><td style="'+B+'font-weight:bold;width:34%">Горенаведеното барање се:</td><td colspan="2" style="'+B+'font-weight:bold">&#9744; Се одобрува &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&#9744; Не се одобрува</td></tr>'+
+ '<tr><td style="'+B+'font-weight:bold;height:30px">*Образложение за неодобрување на барањето:</td><td colspan="2" style="'+B+'">&nbsp;</td></tr>'+
+ '<tr><td style="'+B+'font-weight:bold">Потписници:</td><td style="'+B+'font-weight:bold;width:33%">во име на НЕОТЕЛ АД Скопје</td><td style="'+B+'font-weight:bold">ПОДНОСИТЕЛ НА БАРАЊЕТО</td></tr>'+
+ '<tr><td style="'+B+'font-weight:bold">Име и презиме/назив:</td><td style="'+B+'">&nbsp;</td><td style="'+B+'">'+e(x.emri)+'</td></tr>'+
+ '<tr><td style="'+B+'font-weight:bold;height:85px">Потпис<br>и печат:</td><td style="'+B+'">&nbsp;</td><td style="'+B+'">'+(comp?'<img src="'+comp+'" style="max-width:100%;max-height:80px">':'&nbsp;')+'</td></tr></table>'+
+ '<div style="font-size:7px;margin-top:14px;text-align:center">НЕОТЕЛ АД Скопје, Бул.Кузман Јосифовски Питу бр.15, 1000 Скопје, Северна Македонија Тел: + 389 2 55 11 112; Факс: + 389 2 55 11 102; Техничка поддршка: + 389 (2) 55 11 111; www.neotel.mk</div></div>';
+}
 async function ndPdf(id){
+ if(!ndOK())return;
  const x=load(KND).find(z=>z.id===id);if(!x)return;
  let comp=null;const sg=mySig()||ntSigText(curFullName());try{comp=await pdfStampComp(sg,'')}catch(e){}if(!comp&&sg)comp=sg;
+ if(x.kompania==='Neotell'){ndOut('Барање за раскинување · '+(x.emri||''),ndHtmlNeotel(x,comp));return}
  const r=(l,v)=>'<tr><th style="width:38%">'+l+'</th><td>'+(v?esc(v):'&nbsp;')+'</td></tr>',tot=x.lloji!=='pjesor';
- const html='<h4 style="text-align:center">БАРАЊЕ ЗА РАСКИНУВАЊЕ НА ПРЕТПЛАТНИЧКИ ДОГОВОР</h4><table>'+
+ const html='<h4 style="text-align:center">БАРАЊЕ ЗА РАСКИНУВАЊЕ НА ПРЕТПЛАТНИЧКИ ДОГОВОР</h4><table>'.replace('БАРАЊЕ','БАРАЊЕ')+
   r('До (оператор)',x.kompania)+r('Датум на поднесување',x.data)+
   '<tr><th>'+(tot?'☒':'☐')+' Целосно раскинување на договорот бр.</th><td>'+(tot&&x.kontrata?esc(x.kontrata):'&nbsp;')+'</td></tr>'+
   '<tr><th>'+(tot?'☐':'☒')+' Делумно раскинување на услугата бр.</th><td>'+(!tot&&x.sherbimi?esc(x.sherbimi):'&nbsp;')+(!tot&&x.kontrata?' (договор '+esc(x.kontrata)+')':'')+'</td></tr></table>'+
@@ -2288,7 +2338,7 @@ function dliDraw(){
   ${o.pershkrimi?'<div style="font-size:14px">'+esc(o.pershkrimi)+'</div>':''}
   ${(o.materialeKryer||[]).length?'<div style="font-size:13px;color:#1971c2">Harxhimi: '+o.materialeKryer.map(m=>esc(m.emri)+' <b>'+m.q+'</b>').join(', ')+'</div>':''}
   ${trTxt(o.trasa)}${o.lat||o.link?'<div>'+fbLinks(o)+'</div>':''}${o.koment?'<div style="color:#51606f">'+esc(o.koment)+'</div>':''}
-  ${o.k4?`<button class="btn s" style="background:#0b7285" onclick="go('actedit2','d:${o.k4}')">Ndrysho</button> <button class="btn s" style="background:#1971c2" onclick="pdfRec('d',${o.k4})">Ruaj PDF</button>`:`<button class="btn s" style="background:#0b7285" onclick="go('nzview',${o.id})">Hap urdhrin</button> <button class="btn s" style="background:#1971c2" onclick="dliPdf(${o.id})">Ruaj PDF (me vulë)</button>${o._ps?' <div style="margin-top:4px">'+o._ps.map(p=>`<button class="btn s" style="background:#5f3dc4" onclick="go('nzview',${p.id})">Hap #${esc(p.nr)} (${esc(p.kryerEmri||p.punetoriEmri||'')})</button>`).join(' ')+'</div>':''}`}</div>`).join(''):'<div class="empty">Nuk ka urdhra të kryer.</div>');
+  ${ndOrBtn(o)}${o.k4?`<button class="btn s" style="background:#0b7285" onclick="go('actedit2','d:${o.k4}')">Ndrysho</button> <button class="btn s" style="background:#1971c2" onclick="pdfRec('d',${o.k4})">Ruaj PDF</button>`:`<button class="btn s" style="background:#0b7285" onclick="go('nzview',${o.id})">Hap urdhrin</button> <button class="btn s" style="background:#1971c2" onclick="dliPdf(${o.id})">Ruaj PDF (me vulë)</button>${o._ps?' <div style="margin-top:4px">'+o._ps.map(p=>`<button class="btn s" style="background:#5f3dc4" onclick="go('nzview',${p.id})">Hap #${esc(p.nr)} (${esc(p.kryerEmri||p.punetoriEmri||'')})</button>`).join(' ')+'</div>':''}`}</div>`).join(''):'<div class="empty">Nuk ka urdhra të kryer.</div>');
 }
 function dliPdf(id){const o=nzLive().find(x=>x.id===id);if(o)pdfOffer('z',o)}
 let SI_P='all',SI_D='';
@@ -3134,11 +3184,12 @@ function firmaVula(){
  if(role!=='admin'){go('home');return}
  title.textContent='Firma dhe vula e ADN VBT';const F=firmaGet();
  const im=(k,t)=>`<div class="card"><b>${t}</b>${F[k]?`<div style="background:#fff;border:1px solid #dde3ea;border-radius:8px;margin-top:6px;padding:6px"><img src="${F[k]}" style="max-height:110px;max-width:100%;display:block"></div><button class="btn s r" onclick="firmaSet('${k}','');firmaVula()">Fshi</button>`:'<div style="color:#7a8794">Nuk është vendosur ende.</div>'}</div>`;
- app.innerHTML=`<div class="card" style="background:#e7f5ff">Kjo firmë dhe vulë vendosen automatikisht te kontratat e nënshkruara, aty ku shkruan ADN VBT.</div>${im('sig','Firma e ADN VBT')}${im('vula','Vula e firmës')}
+ app.innerHTML=`<div class="card" style="background:#e7f5ff">Kjo firmë dhe vulë vendosen automatikisht te kontratat e nënshkruara, aty ku shkruan ADN VBT.</div>${im('sig','Firma e ADN VBT')}${im('vula','Vula e firmës')}${im('nlogo','Logoja për formularin e ndërprerjes (Neotell)')}
  <label>Vizato firmën e ADN VBT</label><canvas id="fv_pad" style="height:160px"></canvas>
  <button class="btn s" onclick="sigClear('fv_pad')">Fshi vizatimin</button><button class="btn" style="background:#198754" onclick="fvDraw()">Ruaj firmën e vizatuar</button>
  <button class="btn s" style="background:#1971c2" onclick="fvPick('sig')">Ngarko foto të firmës</button>
  <button class="btn s" style="background:#e8590c" onclick="fvPick('vula')">Ngarko foto të vulës</button>
+ <button class="btn s" style="background:#0b7285" onclick="fvLogo()">Ngarko logon për formularin e Neotellit</button>
  <div style="font-size:13px;color:#51606f">Foto e vulës ose firmës: bëje mbi letër të bardhë, me dritë të mirë. Sfondi i bardhë hiqet vetë.</div>`;
  sigInit('fv_pad');
 }
@@ -3146,6 +3197,13 @@ function fvDraw(){
  const st=SIGP['fv_pad'],cv=document.getElementById('fv_pad');if(!st||!st.drew){alert('Vizato firmën');return}
  const t=document.createElement('canvas');t.width=420;t.height=Math.max(60,Math.round(420*cv.height/cv.width));t.getContext('2d').drawImage(cv,0,0,t.width,t.height);
  firmaSet('sig',t.toDataURL('image/png'));firmaVula();
+}
+function fvLogo(){
+ const i=document.createElement('input');i.type='file';i.accept='image/*';
+ i.onchange=()=>{const f=i.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{
+  const sc=Math.min(1,600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);
+  firmaSet('nlogo',c.toDataURL('image/jpeg',0.85));firmaVula()};im.src=fr.result};fr.readAsDataURL(f)};i.click();
 }
 function fvPick(k){
  const i=document.createElement('input');i.type='file';i.accept='image/*';
@@ -4891,7 +4949,7 @@ async function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-11-u';
+const APP_VER='2026-12-26-w';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
@@ -5992,7 +6050,7 @@ const KAMBTN=`<button class="big" style="background:#364fc7" onclick="go('kamlis
   inst:['home','login','mymat','nzmine','nzdo','nzview','ntsign','ntview','msg','msgchat'],
   ndert:['home','login','shquick','shform','nzmine','nzdo','nzview','ntsign','ntview','dtnew','dtlist','dtfix','def','orform','orime','orself','paguaj','ftlist','ftnew','kamlist','kamnew','msg','msgchat']};
  const ROUTES={kerkesat:ndList,ndform:ndForm,harx:hxPage,raportdita:rdPage,kutiraport:kbPage,porlist:porList,porform:porForm,porview:porView,pormb:porMb,magraf:magGraf,hapesira:spPage,trasat:trPage,dayrep:dayRep,backup:bkPage,mymat:myMat,magbal:magBal,shlist:shList,shform:shForm,shquick:()=>shForm('q'),fbmap:fbMap,fbmenu:fbMenu,fbvil:fbVil,fbform:fbForm,fbreg:fbReg,rutmenu:rutMenu,rall:rutAll,ntlist:ntList,dli:dliPage,sektinst:sektInst,firmavula:firmaVula,orself:orSelf,kthmenu:ktMenu,kthform:ktForm,kthview:ktView,fkmenu:fkMenu,fkform:fkForm,fkview:fkView,secdert:()=>secDert(),secadm:()=>secAdm(),kamlist:kamList,kamnew:kamNew,paguaj:pgMenu,ftnew:ftNew,ftlist:ftList,orime:orIme,dtreview:dtReview,dtfix:dtFix,ntsign:ntSign,ntview:ntView,ktsign:ktSign,dtnew:dtNew,dtlist:dtList,knlist:knList,msg:msgMenu,msgchat:msgChat};
- const RR={kerkesat:['admin','adm','shef'],ndform:['admin','adm','shef'],harx:['admin','adm','shef'],raportdita:['admin','adm','shef'],kutiraport:['admin','adm','shef','ndert'],porlist:['admin','adm'],porform:['admin','adm'],porview:['admin','adm'],pormb:['admin','adm'],magraf:['admin','adm','shef'],hapesira:['admin','adm'],trasat:['admin','shef','adm'],sektinst:['admin','shef','adm'],dayrep:['admin','shef','adm'],backup:['admin','adm'],mymat:['admin','shef','user','inst','ndert','adm'],magbal:['admin','shef','adm'],shquick:['ndert','admin'],shlist:['admin','adm'],shform:['admin','adm','ndert'],fbmap:['admin','shef','user'],fbmenu:['admin','shef','user'],fbvil:['admin','shef','user'],fbform:['admin','shef','user'],fbreg:['admin','shef','user'],kthmenu:['admin','adm'],kthform:['admin','adm'],kthview:['admin','adm'],fkmenu:['admin','adm'],fkform:['admin','adm'],fkview:['admin','adm'],secdert:['admin'],rutmenu:['admin','adm'],rall:['admin','adm'],ntlist:['admin','adm'],dli:['admin','adm','shef','user','ndert'],firmavula:['admin'],secadm:['admin'],paguaj:['admin','shef','adm','ndert'],dtreview:['admin','shef'],dtfix:['ndert'],ntsign:['admin','shef','user','ndert','adm'],ktsign:['admin','shef','user'],dtnew:['admin','ndert'],dtlist:['admin','adm','ndert'],knlist:['admin','adm'],msg:null,msgchat:null};
+ const RR={kerkesat:['admin','adm','shef','user'],ndform:['admin','adm','shef','user'],harx:['admin','adm','shef'],raportdita:['admin','adm','shef'],kutiraport:['admin','adm','shef','ndert'],porlist:['admin','adm'],porform:['admin','adm'],porview:['admin','adm'],pormb:['admin','adm'],magraf:['admin','adm','shef'],hapesira:['admin','adm'],trasat:['admin','shef','adm'],sektinst:['admin','shef','adm'],dayrep:['admin','shef','adm'],backup:['admin','adm'],mymat:['admin','shef','user','inst','ndert','adm'],magbal:['admin','shef','adm'],shquick:['ndert','admin'],shlist:['admin','adm'],shform:['admin','adm','ndert'],fbmap:['admin','shef','user'],fbmenu:['admin','shef','user'],fbvil:['admin','shef','user'],fbform:['admin','shef','user'],fbreg:['admin','shef','user'],kthmenu:['admin','adm'],kthform:['admin','adm'],kthview:['admin','adm'],fkmenu:['admin','adm'],fkform:['admin','adm'],fkview:['admin','adm'],secdert:['admin'],rutmenu:['admin','adm'],rall:['admin','adm'],ntlist:['admin','adm'],dli:['admin','adm','shef','user','ndert'],firmavula:['admin'],secadm:['admin'],paguaj:['admin','shef','adm','ndert'],dtreview:['admin','shef'],dtfix:['ndert'],ntsign:['admin','shef','user','ndert','adm'],ktsign:['admin','shef','user'],dtnew:['admin','ndert'],dtlist:['admin','adm','ndert'],knlist:['admin','adm'],msg:null,msgchat:null};
  const g=go;
  const XIME=()=>workerOfUser(curUser)?`<button class="big" style="background:#0b7285" onclick="go('orime')">Orët dhe paga ime<small>Regjistro orarin tim · sa orë ke punuar dhe sa para të takojnë</small></button>`:'';
  const XTRA=`<button class="big" style="background:#c92a2a" onclick="go('def')">+ Defekt i ri<small>Regjistro defektin te klienti</small></button><button class="big o" onclick="go('orform')">Orari i punëtorëve<small>Regjistro sa kanë punuar</small></button>`;
@@ -6084,14 +6142,14 @@ function secPeople(r){
    if((rr&&!rr.includes(role))||(al&&!al.includes(p))){p='home'}
    else{FS_PAGE=[p,a];back.style.display='inline';ROUTES[p](a);hide();return}
   }
-  if(al&&p==='home'){FS_PAGE=['home'];back.style.display='none';mkHome();homeSort();return}
+  if(al&&p==='home'){FS_PAGE=['home'];back.style.display='none';mkHome();app.insertAdjacentHTML('afterbegin',ndBtn());homeSort();return}
   g(p,a);
   if(p==='home'&&!al){
    let h=XIME()+FTBTN+(role==='admin'||role==='shef'?PGBTN():'')+(canKam()?KAMBTN:'')+msgBtn();
    if(role==='admin'||role==='shef')h=`<button class="big" style="background:#0c8599" onclick="go('dtreview')">Shiko punën e bërë nga sektori i dërtimit<small>${load(K16).filter(x=>dtSt(x)==='pritje').length} në pritje të verifikimit</small></button>`+h;
    if(role==='admin')h=SHBTN+FKBTN+KTHBTN+h;
    if(role==='admin')h=`<button class="big" style="background:#2b8a3e" onclick="go('secdert')">Sektori i dërtimit<small>Shiko të gjitha: punët, punëtorët, verifikimi</small></button><button class="big" style="background:#862e9c" onclick="go('secadm')">Administrata<small>Shiko të gjitha fushat e administratorit</small></button>`+h;
-   app.insertAdjacentHTML('afterbegin',h);homeSort();
+   h=ndBtn()+h;app.insertAdjacentHTML('afterbegin',h);homeSort();
   }
   hide();
  };
