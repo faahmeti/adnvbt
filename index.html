@@ -1841,13 +1841,16 @@ function ndForm(id){
  <label>Arsyeja e raskinimit (shkruaje në gjuhën e PDF-së)</label>
  <select onchange="ndArs(this)"><option value="">— Zgjidh arsye të gatshme —</option>${ND_ARS.map((a,i)=>`<option value="${i}">${esc(a[0])}</option>`).join('')}</select>
  <textarea id="nd_ar" rows="3">${v('arsyeja')}</textarea>
+ <label>Nënshkrimi i klientit (me gisht)</label>${x&&x.nenshkrimi?`<div id="nd_oldsig" style="background:#fff;border:1px solid #dde3ea;border-radius:8px;padding:6px"><img src="${x.nenshkrimi}" style="max-height:90px;max-width:100%"></div><div style="font-size:13px;color:#51606f">Nënshkrimi i ruajtur. Nëse vizaton poshtë, zëvendësohet.</div>`:''}
+ <canvas id="nd_sig" style="height:150px"></canvas><button class="btn s" onclick="sigClear('nd_sig')">Fshi vizatimin</button>
  <button class="btn" onclick="ndSave(${x?x.id:0},0)">Ruaj</button><button class="btn" style="background:#1971c2" onclick="ndSave(${x?x.id:0},1)">Ruaj dhe PDF</button>`;
+ sigInit('nd_sig');
 }
 function ndSave(id,pdf){
  if(!ndV('nd_e')){alert('Shkruaj emrin e klientit');return}
  const a=load(KND);let x=id&&a.find(z=>z.id===id);
  if(!x){x={id:Date.now(),user:curUser};a.unshift(x)}
- Object.assign(x,{gjuha:ndV('nd_g')||'mk',kompania:ndV('nd_k'),lloji:ndV('nd_l'),kontrata:ndV('nd_c'),sherbimi:ndV('nd_sh'),emri:ndV('nd_e'),embg:ndV('nd_m'),adresa:ndV('nd_a'),tel:ndV('nd_t'),email:ndV('nd_em'),ref:ndV('nd_r'),data:ndV('nd_d')||today(),dataR:ndV('nd_dr'),arsyeja:ndV('nd_ar')});
+ Object.assign(x,{gjuha:ndV('nd_g')||'mk',nenshkrimi:sigData('nd_sig')||x.nenshkrimi||'',kompania:ndV('nd_k'),lloji:ndV('nd_l'),kontrata:ndV('nd_c'),sherbimi:ndV('nd_sh'),emri:ndV('nd_e'),embg:ndV('nd_m'),adresa:ndV('nd_a'),tel:ndV('nd_t'),email:ndV('nd_em'),ref:ndV('nd_r'),data:ndV('nd_d')||today(),dataR:ndV('nd_dr'),arsyeja:ndV('nd_ar')});
  save(KND,a);actLog('Kërkesë ndërprerje shërbimi',x.emri+' · '+x.kompania);
  if(pdf){go('kerkesat');ndPdf(x.id)}else{toast('U ruajt');go('kerkesat')}
 }
@@ -1897,6 +1900,7 @@ c1:'by calling 02/55 11 155 or by e-mail logistika@neotel.mk',c1g:'using the ope
 rs:'Reasons for termination of the contract:',ap:'The above request is:',ok:'Approved',no2:'Not approved',ex:'*Explanation for non-approval of the request:',sg:'Signatories:',ob:'on behalf of {OP} AD Skopje',obg:'on behalf of {OP}',su:'REQUEST SUBMITTER',nr:'First and last name / company name:',sr:'Signature<br>and stamp:'}
 };
 function ndHtmlNeotel(x,comp,gen){
+ const cs=x.nenshkrimi||'';
  const T=ND_L[x.gjuha]||ND_L.mk,lg=ND_L[x.gjuha]?x.gjuha:'mk',
   OP=gen?String(x.kompania||'').toUpperCase():(lg==='mk'?'НЕОТЕЛ':'NEOTEL'),
   f=t=>t.replace(/\{OP\}/g,OP).replace('{C1}',gen?T.c1g:T.c1).replace('{C2}',gen?T.c2g:T.c2);
@@ -1925,7 +1929,7 @@ function ndHtmlNeotel(x,comp,gen){
  '<tr><td style="'+B+'font-weight:bold;height:30px">'+T.ex+'</td><td colspan="2" style="'+B+'">&nbsp;</td></tr>'+
  '<tr><td style="'+B+'font-weight:bold">'+T.sg+'</td><td style="'+B+'font-weight:bold;width:33%">'+f(gen?T.obg:T.ob)+'</td><td style="'+B+'font-weight:bold">'+T.su+'</td></tr>'+
  '<tr><td style="'+B+'font-weight:bold">'+T.nr+'</td><td style="'+B+'">&nbsp;</td><td style="'+B+'">'+e(x.emri)+'</td></tr>'+
- '<tr><td style="'+B+'font-weight:bold;height:85px">'+T.sr+'</td><td style="'+B+'">&nbsp;</td><td style="'+B+'">'+(comp?'<img src="'+comp+'" style="max-width:100%;max-height:80px">':'&nbsp;')+'</td></tr></table>'+
+ '<tr><td style="'+B+'font-weight:bold;height:85px">'+T.sr+'</td><td style="'+B+'">'+(comp?'<img src="'+comp+'" style="max-width:100%;max-height:80px">':'&nbsp;')+'</td><td style="'+B+'">'+(cs?'<img src="'+cs+'" style="max-width:100%;max-height:80px">':'&nbsp;')+'</td></tr></table>'+
  (gen?'':'<div style="font-size:7px;margin-top:14px;text-align:center">НЕОТЕЛ АД Скопје, Бул.Кузман Јосифовски Питу бр.15, 1000 Скопје, Северна Македонија Тел: + 389 2 55 11 112; Факс: + 389 2 55 11 102; Техничка поддршка: + 389 (2) 55 11 111; www.neotel.mk</div>')+'</div>';
 }
 async function ndPdf(id){
@@ -4982,7 +4986,7 @@ async function ntSaveSign(){
 }
 
 /* ---------- PËRDITËSIM AUTOMATIK I APLIKACIONIT ---------- */
-const APP_VER='2026-12-27-y';
+const APP_VER='2026-12-27-z';
 (function(){
  if(!/^https?:/.test(location.protocol))return;
  let busy=false;
